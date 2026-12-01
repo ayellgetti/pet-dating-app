@@ -1,0 +1,69 @@
+import { createReportSchema, pageQuerySchema } from '@pet/types';
+import { Router } from 'express';
+import { prisma } from '../../db';
+import { HttpError, notFound, parse, rateLimit, uuidParam } from '../../lib/http';
+import { PAGE_SIZE, toPage } from '../../lib/pagination';
+import { requireAuth } from '../auth/session';
+
+/** Blocking and reporting are open to every signed-in account, including unverified ones. */
+export function createSafetyRouter() {
+  const router = Router();
+  const blockLimit = rateLimit(30, 60_000);
+  const reportLimit = rateLimit(10, 60_000);
+
+  router.post('/owners/:id/block', blockLimit, requireAuth, async (req, res) => {
+    const blockerId = req.user!.id;
+    const blockedId = uuidParam(req.params.id);
+    if (blockedId === blockerId) throw new HttpError(400, 'CANNOT_TARGET_SELF', 'You cannot block yourself.');
+    if (!(await prisma.user.findUnique({ where: { id: blockedId }, select: { id: true } }))) throw notFound();
+    await prisma.block.createMany({ data: [{ blockerId, blockedId }], skipDuplicates: true });
+    res.status(204).end();
+  });
+
+  router.delete('/owners/:id/block', blockLimit, requireAuth, async (req, res) => {
+    await prisma.block.deleteMany({ where: { blockerId: req.user!.id, blockedId: uuidParam(req.params.id) } });
+    res.status(204).end();
+  });
+
+  router.get('/me/blocks', requireAuth, async (req, res) => {
+    const { cursor } = parse(pageQuerySchema, req.query);
+    const rows = await prisma.block.findMany({
+      // Ordered by blocked id, so the cursor still works after that block is removed.
+      where: { blockerId: req.user!.id, ...(cursor ? { blockedId: { gt: cursor } } : {}) },
+      orderBy: { blockedId: 'asc' },
+      take: PAGE_SIZE + 1,
+      select: {
+        blockedId: true,
+        createdAt: true,
+        blocked: { select: { status: true, profile: { select: { displayName: true, profileVisible: true } } } },
+      },
+    });
+    const list = rows.map(({ blockedId, createdAt, blocked }) => ({
+      ownerId: blockedId,
+      // Blocking must not reveal the name of someone whose profile is not shown.
+      displayName: blocked.status === 'ACTIVE' && blocked.profile?.profileVisible ? blocked.profile.displayName : null,
+      createdAt,
+    }));
+    res.json(toPage(list, (b) => b.ownerId));
+  });
+
+  router.post('/reports', reportLimit, requireAuth, async (req, res) => {
+    const input = parse(createReportSchema, req.body);
+    const reporterId = req.user!.id;
+    let { targetOwnerId } = input;
+    if (input.targetPetId) {
+      const pet = await prisma.pet.findFirst({ where: { id: input.targetPetId, deletedAt: null }, select: { ownerId: true } });
+      if (!pet) throw notFound();
+      targetOwnerId = pet.ownerId;
+    }
+    if (targetOwnerId === reporterId) throw new HttpError(400, 'CANNOT_TARGET_SELF', 'You cannot report yourself or your own pet.');
+    if (targetOwnerId && !(await prisma.user.findUnique({ where: { id: targetOwnerId }, select: { id: true } }))) throw notFound();
+    const report = await prisma.report.create({
+      data: { ...input, targetOwnerId, reporterId },
+      select: { id: true, status: true, createdAt: true },
+    });
+    res.status(201).json({ data: report });
+  });
+
+  return router;
+}

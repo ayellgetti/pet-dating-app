@@ -1,0 +1,377 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  RESTRICTED
+  SUSPENDED
+  DELETION_REQUESTED
+  DELETED
+}
+
+enum ConsentType {
+  TERMS
+  PRIVACY
+  COMMUNITY_RULES
+  MARKETING
+  PUBLIC_PROFILE
+  PUBLIC_LOCATION
+}
+
+enum AuthTokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model User {
+  id                  String        @id @default(uuid()) @db.Uuid
+  email               String        @unique
+  passwordHash        String        @map("password_hash")
+  dateOfBirth         DateTime      @map("date_of_birth") @db.Date
+  status              AccountStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt     DateTime?     @map("email_verified_at")
+  adultConfirmedAt    DateTime      @map("adult_confirmed_at")
+  deletionRequestedAt DateTime?     @map("deletion_requested_at")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
+
+  profile    OwnerProfile?
+  consents   Consent[]
+  sessions   Session[]
+  authTokens AuthToken[]
+  pets       Pet[]
+  media      Media[]
+
+  roles           RoleAssignment[]
+  blocksMade      Block[]          @relation("blocker")
+  blocksReceived  Block[]          @relation("blocked")
+  reportsMade     Report[]         @relation("reporter")
+  reportsReceived Report[]         @relation("reported")
+
+  @@map("users")
+}
+
+enum BreedStatus {
+  KNOWN
+  MIXED
+  UNKNOWN
+  NOT_APPLICABLE
+}
+
+enum PetSex {
+  FEMALE
+  MALE
+  UNKNOWN
+}
+
+/// Owner-chosen display band. Not an age threshold and not breeding eligibility.
+enum AgeBand {
+  BABY
+  YOUNG
+  ADULT
+  SENIOR
+}
+
+enum SizeClass {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum ActivityLevel {
+  LOW
+  MODERATE
+  HIGH
+}
+
+/// PAUSED stays visible but is not offered for discovery. HIDDEN is owner-only.
+enum PetStatus {
+  ACTIVE
+  PAUSED
+  HIDDEN
+}
+
+enum PetIntentType {
+  SOCIAL
+  BREEDING
+}
+
+enum EligibilityStatus {
+  REVIEW_REQUIRED
+  APPROVED
+  REJECTED
+}
+
+enum MediaKind {
+  AVATAR
+  PET_PHOTO
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Pet {
+  id            String         @id @default(uuid()) @db.Uuid
+  ownerId       String         @map("owner_id") @db.Uuid
+  name          String
+  /// Allowed values are configured in packages/types.
+  species       String
+  breedStatus   BreedStatus    @default(UNKNOWN) @map("breed_status")
+  breed         String?
+  sex           PetSex?
+  ageBand       AgeBand?       @map("age_band")
+  /// Private to the owner.
+  dateOfBirth   DateTime?      @map("date_of_birth") @db.Date
+  sizeClass     SizeClass?     @map("size_class")
+  activityLevel ActivityLevel? @map("activity_level")
+  temperament   String[]       @default([])
+  bio           String?
+  status        PetStatus      @default(HIDDEN)
+  deletedAt     DateTime?      @map("deleted_at")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  intents PetIntent[]
+  media   Media[]
+  reports Report[]
+
+  @@index([ownerId])
+  @@map("pets")
+}
+
+model PetIntent {
+  id                String             @id @default(uuid()) @db.Uuid
+  petId             String             @map("pet_id") @db.Uuid
+  intent            PetIntentType
+  /// A database check keeps this false for BREEDING.
+  discoveryEnabled  Boolean            @default(false) @map("discovery_enabled")
+  /// Set for BREEDING only.
+  eligibilityStatus EligibilityStatus? @map("eligibility_status")
+  noticeVersion     String?            @map("notice_version")
+  ownerConsentAt    DateTime           @map("owner_consent_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@unique([petId, intent])
+  @@map("pet_intents")
+}
+
+/// The file name on disk is derived from the id, so clients never choose a path.
+model Media {
+  id               String           @id @db.Uuid
+  ownerId          String           @map("owner_id") @db.Uuid
+  petId            String?          @map("pet_id") @db.Uuid
+  kind             MediaKind
+  moderationStatus ModerationStatus @default(PENDING) @map("moderation_status")
+  width            Int
+  height           Int
+  sizeBytes        Int              @map("size_bytes")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  pet   Pet? @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, kind])
+  @@index([petId])
+  @@map("media")
+}
+
+model OwnerProfile {
+  userId            String   @id @map("user_id") @db.Uuid
+  displayName       String   @map("display_name")
+  preferredLanguage String   @default("en") @map("preferred_language")
+  bio               String?
+  countryCode       String?  @map("country_code")
+  region            String?
+  cityOrArea        String?  @map("city_or_area")
+  // Public display and marketing are opt-in.
+  profileVisible    Boolean  @default(false) @map("profile_visible")
+  showLocation      Boolean  @default(false) @map("show_location")
+  notifyMatches     Boolean  @default(true) @map("notify_matches")
+  notifyMessages    Boolean  @default(true) @map("notify_messages")
+  notifyMeetups     Boolean  @default(true) @map("notify_meetups")
+  marketingEmails   Boolean  @default(false) @map("marketing_emails")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("owner_profiles")
+}
+
+model Consent {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  type      ConsentType
+  version   String
+  method    String
+  /// False records a withdrawal.
+  granted   Boolean     @default(true)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("consents")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuthToken {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  purpose   AuthTokenPurpose
+  tokenHash String           @unique @map("token_hash")
+  expiresAt DateTime         @map("expires_at")
+  usedAt    DateTime?        @map("used_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+/// Local stand-in for an email provider. Holds tokens in links, so treat rows as secrets.
+model EmailOutbox {
+  id        String   @id @default(uuid()) @db.Uuid
+  toEmail   String   @map("to_email")
+  subject   String
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([toEmail, createdAt])
+  @@map("email_outbox")
+}
+
+/// Staff roles. Every signed-in account is an owner; premium is not a role.
+enum StaffRole {
+  MODERATOR
+  SUPPORT
+  ADMIN
+}
+
+enum ReportCategory {
+  HARASSMENT
+  SCAM_OR_IMPERSONATION
+  INAPPROPRIATE_CONTENT
+  ANIMAL_ABUSE_OR_NEGLECT
+  UNLAWFUL_BREEDING_OR_TRAFFICKING
+  UNSAFE_MEETUP
+  UNDERAGE_ACCOUNT
+  SPAM_OR_SOLICITATION
+  PRIVACY_VIOLATION
+  OTHER
+}
+
+enum ReportStatus {
+  NEW
+  TRIAGED
+  UNDER_REVIEW
+  ACTIONED
+  NO_VIOLATION
+  ESCALATED
+  CLOSED
+}
+
+model RoleAssignment {
+  userId    String    @map("user_id") @db.Uuid
+  role      StaffRole
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("role_assignments")
+}
+
+/// A database check stops an owner blocking themselves.
+model Block {
+  blockerId String   @map("blocker_owner_id") @db.Uuid
+  blockedId String   @map("blocked_owner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  blocker User @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
+}
+
+/// Reports are evidence: removing an account that appears in one is refused until a retention rule exists.
+model Report {
+  id            String         @id @default(uuid()) @db.Uuid
+  reporterId    String         @map("reporter_owner_id") @db.Uuid
+  targetOwnerId String?        @map("target_owner_id") @db.Uuid
+  targetPetId   String?        @map("target_pet_id") @db.Uuid
+  category      ReportCategory
+  details       String?
+  status        ReportStatus   @default(NEW)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  reporter    User           @relation("reporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  targetOwner User?          @relation("reported", fields: [targetOwnerId], references: [id], onDelete: Restrict)
+  targetPet   Pet?           @relation(fields: [targetPetId], references: [id], onDelete: Restrict)
+  actions     ReportAction[]
+
+  @@index([status, createdAt])
+  @@map("reports")
+}
+
+model ReportAction {
+  id          String       @id @default(uuid()) @db.Uuid
+  reportId    String       @map("report_id") @db.Uuid
+  actorId     String       @map("actor_id") @db.Uuid
+  fromStatus  ReportStatus @map("from_status")
+  toStatus    ReportStatus @map("to_status")
+  reason      String
+  evidenceRef String?      @map("evidence_ref")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@map("report_actions")
+}
+
+/// Append-only. No foreign keys, so history outlives what it describes. Never put secrets or free text about people here.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  /// Null for actions run from the server command line.
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id") @db.Uuid
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([targetId])
+  @@map("audit_logs")
+}

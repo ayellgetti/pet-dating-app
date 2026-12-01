@@ -1,0 +1,7 @@
+node_modules
+dist
+dev-dist
+.env
+.turbo
+apps/api/src/generated
+uploads

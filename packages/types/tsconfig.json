@@ -1,0 +1,1 @@
+{ "extends": "@pet/config/tsconfig.base.json", "include": ["src"] }

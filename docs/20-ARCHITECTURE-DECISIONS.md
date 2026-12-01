@@ -1,0 +1,185 @@
+# 20 — Architecture decisions
+
+Date: 2026-11-30. These decisions unblock Phase 1. They do not close brand, payments, production hosting, maps, or breeding policy.
+
+## ADR-001 Workspace
+
+- Package manager: pnpm `11.29.0`, set in the root `packageManager` field.
+- Monorepo: pnpm workspaces and Turborepo.
+- `apps/web` — owner PWA, port 5173.
+- `apps/crm` — staff PWA, port 5174.
+- `apps/website` — marketing PWA, port 5175.
+- `apps/api` — Express API, port 4000.
+- `packages/types` — Zod schemas and shared constants.
+- `packages/ui` — tokens and accessible components.
+- `packages/config` — shared TypeScript defaults.
+- HTTP routes are mounted under `/api`.
+- React Router 6, TanStack Query, Tailwind 3.4, Lucide icons.
+- English copy. `preferredLanguage` is stored for a later locale.
+
+## ADR-002 Authorization without Supabase
+
+Supabase is not a dependency. Phase 1 does not enable PostgreSQL row-level security.
+
+Every protected query is scoped in Express from the server session. Tests cover unauthenticated access, cross-owner pet access, suspended accounts, and client role spoofing. A later ADR may add row-level security with a transaction-local owner id. Prisma will not provide that by itself.
+
+Moderator and admin authority comes from `role_assignments`. Premium is not a role and is not implemented.
+
+## ADR-003 Authentication
+
+- Email and password. Passwords are hashed with scrypt. The API never returns the hash.
+- Sessions are random tokens stored as SHA-256 hashes. The browser receives an httpOnly, SameSite=Lax cookie named `pet_session`.
+- Date of birth is required. Registration is rejected when the person is under 18 in UTC calendar dates. The API does not collect identity documents.
+- Terms, Privacy, and community-rules consent are stored with version `2026-11-30` and method `checkbox`.
+- The in-app legal text is a development draft and is labelled as such.
+- Email verification and password reset use single-use hashed tokens. The API response does not include the token.
+- Messages are written to `email_outbox`. `GET /api/dev/outbox` exists only when `ENABLE_DEV_OUTBOX=true` and `NODE_ENV=development`. The session cookie is `Secure` unless `NODE_ENV=development`.
+- Recovery responses do not reveal whether the email is registered.
+- Login and registration are rate-limited in process memory. That limiter is not a multi-instance control.
+- Account deletion in Phase 1 records `DELETION_REQUESTED` after the password is checked again. It does not hard-delete rows.
+
+Account status values: `PENDING_VERIFICATION`, `ACTIVE`, `RESTRICTED`, `SUSPENDED`, `DELETION_REQUESTED`, `DELETED`.
+
+Email verification moves `PENDING_VERIFICATION` to `ACTIVE`. Updated 2026-12-01:
+
+- Verification needs both the emailed token and the account password, so a person cannot activate an account that someone else created with their email.
+- A completed password reset also marks the email verified, activates a pending account, retires every other reset token, and ends all sessions.
+- A sign-in that overlaps a password reset does not create a session.
+- A pending account can still sign in. Features added later must require a verified email before they trust it.
+
+`SUSPENDED` and `DELETED` accounts cannot sign in. `SUSPENDED` sessions lose pet writes. `RESTRICTED` can edit a profile. Discovery does not exist yet, so restricted accounts have nothing to be excluded from.
+
+## ADR-009 Owner profile, privacy, and deletion request
+
+Added 2026-12-01.
+
+- Public display of the profile and of location are separate settings. Both are off by default. Marketing email is off by default.
+- Turning any of those three on or off writes a consent record with `granted` true or false.
+- Match, message, and meetup notification preferences are stored and default to on. Nothing sends notifications yet. Account security and moderation messages are not configurable.
+- The public projection is the owner id, display name, and bio, plus country, region, and city or area when location display is on. New columns are not public unless added to it.
+- Only a signed-in `ACTIVE` account can view a public profile, and only an `ACTIVE` owner with display on is shown. Hidden and unknown owners both return not found.
+- Editing needs an `ACTIVE` or `RESTRICTED` account. An unverified account cannot edit.
+- A deletion request needs the password, is allowed for pending, active, and restricted accounts, and can be repeated safely. There is no self-service cancel. Suspended accounts cannot sign in, so they need a support route that does not exist yet.
+- Public views are hidden when a block exists in either direction.
+- Avatar upload comes with media storage in slice 3.
+
+## ADR-010 Pet profiles and uploads as built
+
+Added 2026-12-01. Details ADR-004.
+
+- A new pet is `HIDDEN`. The owner can set `ACTIVE`, `PAUSED`, or `HIDDEN`. Delete is soft. Species cannot change after creation.
+- Size applies to dogs, cats, and rabbits. Activity level applies to those plus birds and small mammals. This list, the age bands, and the temperament tags are provisional values in `packages/types`.
+- Limits: 20 live pets per account and 6 photos per pet. Photos of soft-deleted pets are kept and do not count, so total storage per account is not bounded yet.
+- Writing pets or media needs an `ACTIVE` or `RESTRICTED` account.
+- The breeding notice is draft text in `packages/types` and needs legal and veterinary review. A database check keeps breeding `discovery_enabled` false. Acknowledging again does not change an eligibility decision.
+- Uploads are the raw image bytes with an image content type, up to 5 MB: JPEG, PNG, or WebP. They are re-encoded to JPEG at most 2048 pixels on each side.
+- Owners can read their own media in any review state. Other signed-in active accounts can read only the newest approved avatar of a shown profile. Pet photos stay owner-only until a public pet view exists.
+- One avatar waits for review at a time. Owners can delete their own media, which removes the file. Moderators approve or reject media (ADR-011).
+- Optional health or vaccination declarations and per-field privacy are not built.
+
+## ADR-011 Safety, staff access, and audit as built
+
+Added 2026-12-01. Details ADR-005.
+
+- Any signed-in account, including an unverified one, can block and report.
+- Staff roles are granted and revoked only with `pnpm --filter @pet/api role`, run on the server. Granting needs an `ACTIVE` account. There is no web route for roles.
+- Staff routes live under `/api/admin`. They check the role in the database on every request and need an `ACTIVE` account. `MODERATOR` and `ADMIN` work the report and media queues. `ADMIN` alone reads the audit log. `SUPPORT` has no routes yet. Staff use the same sign-in as owners.
+- Report status moves `NEW`, `TRIAGED`, `UNDER_REVIEW`, then `ACTIONED`, `NO_VIOLATION`, or `ESCALATED`, then `CLOSED`. Each change needs a reason and may carry an evidence reference.
+- Staff cannot see or handle reports they filed or are named in, or review their own uploads.
+- Pending media can be approved or rejected. Approved media can later be rejected. Rejection needs a reason and is final.
+- Audited: account activation, deletion requests, role changes, opening a report, report status changes, viewing and deciding media.
+- Not built: warnings, restriction, suspension, and other account actions (`ACTIONED` only records the case outcome), appeals, case assignment, multi-factor sign-in for staff, and shorter staff sessions.
+- Reports refuse hard deletion of the accounts and pets they name. Owners can still delete their own media, including rejected files. Retention rules are needed (ADR-006).
+
+## ADR-012 Owner web app as built
+
+Added 2026-12-01.
+
+- Slice 5 is delivered in four parts (see `/docs/21-PHASE-EXECUTION.md`).
+- `apps/web` reaches the API on its own origin through the Vite proxy (`/api`). Production hosting must keep one origin, or the cookie and origin rules need a new decision.
+- `packages/ui` uses native elements with Tailwind tokens. Radix is added when a component needs it. Lucide is not used yet.
+- Forms validate with the API's Zod schemas before sending.
+- The service worker precaches the app shell only, and a new version waits for the owner to choose reload.
+- The legal pages in the app are development drafts and are labelled as drafts.
+- The name, icon, and palette are provisional.
+- Vite 7, Vitest 3, and ESLint 9 are used so Node.js 20 remains supported.
+- Navigation lists only built screens: Home, My pets, Profile, Safety. It sits at the bottom on narrow screens.
+- Destructive actions confirm with the browser's own dialog.
+- Cached data is dropped whenever the signed-in person changes.
+- `/owners/:id` shows another owner's public profile with report and block. Nothing in the app links to other owners yet, because discovery is Phase 2.
+- Reporting a pet has no screen until a public pet view exists.
+
+## ADR-013 Staff app as built
+
+Added 2026-12-01.
+
+- `apps/crm` shares `packages/ui` and `packages/client` (API calls, session, forms, load states) with the owner app.
+- It shows screens according to the roles in `GET /me`. The API still checks every staff request.
+- A case is fetched when a person opens or reloads it, not in the background, because each fetch is audited. A photo is loaded only after a moderator chooses to review it.
+- Only waiting photos are listed. Taking down an approved photo works in the API and has no screen, because there is no list of approved media.
+- The audit log shows short ids, not names.
+- In local development both apps use `localhost`, so they share one session cookie: signing out of one signs out the other. Separate production host names would not share it.
+
+## ADR-014 Marketing site and API contract as built
+
+Added 2026-12-01.
+
+- `apps/website` is static, calls no API, links to the owner app at `VITE_APP_URL` (default `http://localhost:5173`), and asks search engines not to index it while the product is a draft.
+- Draft legal text lives in `packages/types` and is shown by both the owner app and the site.
+- The OpenAPI 3.1 document is `apps/api/src/openapi.ts`. Request bodies come from the Zod schemas. Response data shapes are not described yet. A test fails when documented and served routes differ.
+- `/api/openapi.json` and `/api/docs` exist only when `NODE_ENV=development` or `ENABLE_API_DOCS=true`. Swagger UI can try `GET` requests only.
+- `@scarf/scarf`, an install-time usage tracker pulled in by Swagger UI, is not allowed to run.
+- Open: React Router 6 has two moderate advisories fixed only in version 7. No user input reaches `Link` or `useNavigate`, and there is no server rendering. Moving to version 7 changes ADR-001 and needs approval.
+
+## ADR-004 Pets, media, and intents
+
+Initial species values are domestic and configurable in `packages/types`: dog, cat, bird, rabbit, fish, small mammal, and reptile. They are not a claim that every species is legally appropriate in every Indian state.
+
+Public age is an owner-selected display band. Optional date of birth stays on the private pet record. Display bands are not breeding eligibility rules.
+
+A pet may store `SOCIAL` and `BREEDING` together.
+
+- Social may set `discovery_enabled`.
+- Breeding requires the owner to acknowledge the breeding notice.
+- Breeding `discovery_enabled` is forced to false.
+- Breeding `eligibility_status` is `REVIEW_REQUIRED`.
+- The API rejects any client attempt to approve breeding eligibility.
+
+Location in Phase 1 is country, region, and city or area text. Coordinates are not stored. Exact addresses are not collected.
+
+Photos and avatars are re-encoded with sharp to JPEG, which drops source metadata including location. Files are stored under `UPLOAD_DIR` on paths the server generates. Clients cannot choose the storage path. New media stays `PENDING` until a moderator or admin approves it. Owners can see their pending media. Public avatar and photo routes serve approved media only.
+
+There is no object-storage vendor yet. The storage helper is the replacement point.
+
+## ADR-005 Safety records present in Phase 1
+
+- `blocks` are unique per blocker and blocked owner. An owner cannot block themselves.
+- `reports` may target an owner, a pet, or the platform when no target exists.
+- Report status changes in the CRM write `report_actions` and `audit_logs`.
+- Support cannot open the CRM report queue. Moderator and admin can.
+
+Matches, chat, and discovery filters that consult blocks arrive in Phase 2. The block rule is already: either direction prevents a future discovery or message relationship.
+
+## ADR-006 Explicitly deferred
+
+| Item | When |
+|---|---|
+| Discovery, likes, matches, chat, meetups | Phase 2 and Phase 3 |
+| One conversation per match | Decided now, built with messaging |
+| Save collection | Phase 2 |
+| Payments, ads, premium entitlements | Phase 5 |
+| OpenAI advisor and Redis cache reads | Separate spec required |
+| Maps and approximate distance | Before Phase 2 ranking |
+| Production hosting, SMS, push, OAuth | Open |
+| PostgreSQL row-level security | Optional later hardening |
+| Hard deletion and retention periods | After legal review |
+
+Redis is defined in Docker Compose so the approved local topology exists. The API does not connect to it in Phase 1.
+
+## ADR-007 PWA cache
+
+`apps/web`, `apps/crm`, and `apps/website` are installable. The service worker uses a shell cache. Navigation fallback must ignore `/api`. Authenticated JSON, media bytes, and the dev outbox are not precached.
+
+## ADR-008 Local services
+
+Docker Compose runs PostgreSQL 16 and Redis 7. Published local ports are `54329` and `63799` so they do not collide with other projects. Credentials in the compose file are for local development only.

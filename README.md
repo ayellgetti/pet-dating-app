@@ -41,7 +41,13 @@ pnpm db:migrate
 pnpm dev
 ```
 
-The API runs at `http://localhost:4000/api`. Email is not delivered: read messages at `GET /api/dev/outbox` while `ENABLE_DEV_OUTBOX=true`. `pnpm test` uses the separate `pet_test` database and empties its tables.
+The owner web app runs at `http://localhost:5173`, the moderator app at `http://localhost:5174`, the marketing site at `http://localhost:5175`, and the API at `http://localhost:4000/api` with its documentation at `http://localhost:4000/api/docs`. `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` check the workspace. Email is not delivered: read messages at `GET /api/dev/outbox`, which exists only when `NODE_ENV=development` (set by `pnpm dev`) and `ENABLE_DEV_OUTBOX=true`. Session cookies are `Secure` in every other environment. Uploads are stored in `uploads/`. To give a verified account a staff role (`MODERATOR`, `SUPPORT`, or `ADMIN`):
+
+```bash
+pnpm --filter @pet/api role grant someone@example.com MODERATOR
+```
+
+`pnpm test` uses the separate `pet_test` database and empties its tables; the tests refuse to run unless the database name ends in `_test`.
 
 ## Product safety
 

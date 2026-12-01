@@ -1,0 +1,183 @@
+import { createQueryClient } from '@pet/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { App } from '../App';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+type Reply = { status: number; body?: unknown };
+const ok = (data: unknown, meta: unknown = { nextCursor: null }): Reply => ({ status: 200, body: { data, meta } });
+const fail = (status: number, code: string, message: string): Reply => ({ status, body: { error: { code, message } } });
+const staff = (roles: string[]) => ok({ id: 'aaaaaaaa-1', email: 'mod@example.test', displayName: 'Mod', status: 'ACTIVE', roles });
+const moderator = { '/api/me': staff(['MODERATOR']) };
+
+/** Renders the app over a fake API. Returns every request made, in order. */
+function open(path: string, routes: Record<string, Reply>) {
+  const calls: { method: string; url: string; body?: unknown }[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const method = init.method ?? 'GET';
+    calls.push({ method, url, ...(init.body ? { body: JSON.parse(init.body as string) } : {}) });
+    const reply = routes[`${method} ${url}`] ?? routes[url] ?? fail(401, 'UNAUTHENTICATED', 'Please sign in.');
+    return new Response(reply.status === 204 ? null : JSON.stringify(reply.body), { status: reply.status });
+  });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const writes = () => calls.filter((c) => c.method !== 'GET');
+  return { calls, writes, user: userEvent.setup() };
+}
+
+const reportId = 'bbbbbbbb-2222-4222-8222-222222222222';
+const summary = {
+  id: reportId,
+  category: 'HARASSMENT',
+  status: 'NEW',
+  createdAt: '2026-12-01T00:00:00Z',
+  reporterId: 'cccccccc-3',
+  targetOwnerId: 'dddddddd-4',
+  targetPetId: null,
+};
+const detail = {
+  ...summary,
+  details: 'Sent rude messages.',
+  targetOwner: { id: 'dddddddd-4', status: 'ACTIVE', displayName: 'Ravi', bio: null },
+  targetPet: null,
+  actions: [],
+};
+
+describe('access', () => {
+  test('a signed-out visitor is sent to sign in', async () => {
+    open('/reports', {});
+    expect(await screen.findByRole('heading', { name: 'Staff sign in' })).toBeTruthy();
+  });
+
+  test.each([[[]], [['SUPPORT']]])('an account with roles %j sees no queue and nothing is requested', async (roles) => {
+    const { calls } = open('/reports', { '/api/me': staff(roles) });
+    expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual(['/api/me']);
+  });
+
+  test('the audit log is for administrators', async () => {
+    open('/audit', moderator);
+    expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull();
+  });
+
+  test('a role removed mid-session takes the screens away', async () => {
+    const routes: Record<string, Reply> = { ...moderator, '/api/admin/reports': ok([]) };
+    const { user } = open('/reports', routes);
+    await screen.findByText('No reports here.');
+    routes['/api/me'] = staff([]);
+    routes['/api/admin/reports'] = fail(403, 'FORBIDDEN', 'You do not have access to this.');
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
+  });
+});
+
+describe('reports', () => {
+  test('the queue lists cases, filters by status, and loads further pages', async () => {
+    const { calls, user } = open('/reports', {
+      ...moderator,
+      '/api/admin/reports': ok([summary], { nextCursor: reportId }),
+      [`/api/admin/reports?cursor=${reportId}`]: ok([{ ...summary, id: 'e', category: 'SPAM_OR_SOLICITATION' }]),
+      '/api/admin/reports?status=CLOSED': ok([]),
+    });
+    expect(await screen.findByRole('link', { name: /Harassment/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByRole('link', { name: /Spam or solicitation/ })).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Show'), 'CLOSED');
+    expect(await screen.findByText('No reports here.')).toBeTruthy();
+    expect(calls.some((c) => c.url === '/api/admin/reports?status=CLOSED')).toBe(true);
+  });
+
+  test('only allowed next statuses are offered, a reason is required, and the change is sent', async () => {
+    const routes: Record<string, Reply> = {
+      ...moderator,
+      [`/api/admin/reports/${reportId}`]: ok(detail),
+      [`POST /api/admin/reports/${reportId}/status`]: ok({}),
+    };
+    const { writes, user } = open(`/reports/${reportId}`, routes);
+    expect(await screen.findByText('Sent rude messages.')).toBeTruthy();
+    const select = screen.getByLabelText('New status') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(['TRIAGED']);
+    await user.click(screen.getByRole('button', { name: 'Change status' }));
+    expect(screen.getByText('Give a reason for this change.')).toBeTruthy();
+    expect(writes()).toEqual([]);
+
+    routes[`/api/admin/reports/${reportId}`] = ok({ ...detail, status: 'TRIAGED' });
+    await user.type(screen.getByLabelText('Reason'), 'Looks credible');
+    await user.click(screen.getByRole('button', { name: 'Change status' }));
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Under review' })).toBeTruthy());
+    expect(writes()[0]?.body).toEqual({ status: 'TRIAGED', reason: 'Looks credible', evidenceRef: null });
+  });
+
+  test('a case changed by someone else can be reloaded', async () => {
+    const { calls, user } = open(`/reports/${reportId}`, {
+      ...moderator,
+      [`/api/admin/reports/${reportId}`]: ok(detail),
+      [`POST /api/admin/reports/${reportId}/status`]: fail(409, 'STATUS_CONFLICT', 'Reload and try again.'),
+    });
+    await user.type(await screen.findByLabelText('Reason'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Change status' }));
+    const views = () => calls.filter((c) => c.method === 'GET' && c.url.endsWith(reportId)).length;
+    expect(views()).toBe(1);
+    await user.click(await screen.findByRole('button', { name: 'Reload case' }));
+    await waitFor(() => expect(views()).toBe(2));
+  });
+});
+
+describe('photo review', () => {
+  const item = { id: 'ffffffff-6', ownerId: 'dddddddd-4', petId: null, kind: 'AVATAR', createdAt: '2026-12-01T00:00:00Z' };
+  const routes = (decision: Reply) => ({ ...moderator, '/api/admin/media': ok([item]), [`POST /api/admin/media/${item.id}/decision`]: decision });
+
+  test('no photo is loaded until a moderator asks to see it', async () => {
+    const { user } = open('/media', routes(ok({})));
+    await screen.findByRole('button', { name: 'Review' });
+    expect(screen.queryByRole('img')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole('img').getAttribute('src')).toBe(`/api/admin/media/${item.id}/file`);
+  });
+
+  test('rejecting needs a reason; approving does not', async () => {
+    const { writes, user } = open('/media', routes(ok({})));
+    await user.click(await screen.findByRole('button', { name: 'Review' }));
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.getByText('Say why it is rejected.')).toBeTruthy();
+    expect(writes()).toEqual([]);
+    await user.type(screen.getByLabelText('Reason for rejecting'), 'Not a pet');
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(await screen.findByText('Photo rejected.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('Photo approved.')).toBeTruthy();
+    expect(writes().map((c) => c.body)).toEqual([{ decision: 'REJECTED', reason: 'Not a pet' }, { decision: 'APPROVED' }]);
+  });
+
+  test('a photo that changed while waiting is reported', async () => {
+    const { user } = open('/media', routes(fail(404, 'NOT_FOUND', 'Not found.')));
+    await user.click(await screen.findByRole('button', { name: 'Review' }));
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('button', { name: 'Reload the queue' })).toBeTruthy();
+  });
+});
+
+test('administrators read the audit log, including server commands', async () => {
+  open('/audit', {
+    '/api/me': staff(['ADMIN']),
+    '/api/admin/audit-logs': ok([
+      { id: '1', actorId: null, action: 'role.grant', targetType: 'user', targetId: 'dddddddd-4', metadata: { role: 'ADMIN' }, createdAt: '2026-12-01T00:00:00Z' },
+    ]),
+  });
+  expect(await screen.findByRole('cell', { name: 'role.grant' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: 'Server command' })).toBeTruthy();
+});
