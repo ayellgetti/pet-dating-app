@@ -280,6 +280,14 @@ Added 2026-12-01.
 - Each row is the account id, email, status, and request time. Each look writes `deletion_requests.view` to the audit log with the number shown, and no addresses.
 - Read only. Nothing is deleted, anonymised, or marked as handled: that waits for the retention policy (ADR-006). Who handles requests and by when is not decided, and is tracked outside the app.
 
+## ADR-025 Skipping email verification locally
+
+Added 2026-12-01.
+
+- `AUTO_VERIFY_EMAIL=true` creates new accounts as `ACTIVE` with the email marked verified, with no token and no verification email. The audit entry `account.activated` carries `auto: true`.
+- It is accepted only with `NODE_ENV=development`. Otherwise the API refuses to start and refuses registration, because anyone could hold a verified account on someone else's address.
+- The registration answer is the same for new and already registered addresses, and adds `verified: true` so the app can say to log in. It changes nothing for accounts made earlier. Any other value keeps verification by email.
+
 ## ADR-004 Pets, media, and intents
 
 Initial species values are domestic and configurable in `packages/types`: dog, cat, bird, rabbit, fish, small mammal, and reptile. They are not a claim that every species is legally appropriate in every Indian state.

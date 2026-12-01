@@ -20,6 +20,17 @@ import { endSession, startSession } from './session';
 const HOUR = 3_600_000;
 const webOrigin = () => process.env.WEB_ORIGIN ?? 'http://localhost:5173';
 const CHECK_EMAIL = { message: 'If the details are valid, we have sent an email with next steps.' };
+const READY = { message: 'If the details are valid, your account is ready. Log in with your email and password.', verified: true };
+
+/**
+ * Skips email verification, for working locally. Nobody proves they own the address, so it is refused
+ * anywhere but development: the server does not start with it, and no account is made.
+ */
+export function autoVerifyEmail() {
+  if (process.env.AUTO_VERIFY_EMAIL !== 'true') return false;
+  if (process.env.NODE_ENV !== 'development') throw new Error('AUTO_VERIFY_EMAIL=true works only with NODE_ENV=development.');
+  return true;
+}
 
 async function issueToken(userId: string, purpose: AuthTokenPurpose, ttlMs: number, db: Prisma.TransactionClient = prisma) {
   const token = newToken();
@@ -63,6 +74,9 @@ export function createAuthRouter() {
     if (!isAdult(input.dateOfBirth)) {
       throw new HttpError(403, 'AGE_REQUIREMENT', 'You must be 18 or older to create an account.');
     }
+    const autoVerify = autoVerifyEmail();
+    // One answer for new and already registered addresses.
+    const answer = autoVerify ? READY : CHECK_EMAIL;
 
     // Hashed before the lookup so response time does not reveal registered emails.
     const passwordHash = await hashPassword(input.password);
@@ -70,7 +84,7 @@ export function createAuthRouter() {
     if (existing) {
       // Same response as a new signup so the endpoint does not reveal which emails are registered.
       await sendEmail(input.email, 'Someone tried to sign up with your email', 'If this was you, sign in or reset your password instead.');
-      res.status(202).json({ data: CHECK_EMAIL });
+      res.status(202).json({ data: answer });
       return;
     }
 
@@ -83,12 +97,18 @@ export function createAuthRouter() {
             passwordHash,
             dateOfBirth: new Date(`${input.dateOfBirth}T00:00:00Z`),
             adultConfirmedAt: new Date(),
+            ...(autoVerify ? { status: 'ACTIVE' as const, emailVerifiedAt: new Date() } : {}),
             profile: { create: { displayName: input.displayName } },
             consents: {
               create: (['TERMS', 'PRIVACY', 'COMMUNITY_RULES'] as const).map((type) => ({ type, version: CONSENT_VERSION, method: 'checkbox' })),
             },
           },
         });
+        if (autoVerify) {
+          // Marked in the log, so these accounts can be told from ones that proved their address.
+          await audit(tx, { actorId: user.id, action: 'account.activated', targetType: 'user', targetId: user.id, metadata: { auto: true } });
+          return;
+        }
         const token = await issueToken(user.id, 'EMAIL_VERIFICATION', 24 * HOUR, tx);
         await sendEmail(
           input.email,
@@ -99,7 +119,7 @@ export function createAuthRouter() {
       })
       // Two signups racing on one email: the loser gets the same generic answer.
       .catch((err: { code?: string }) => (err.code === 'P2002' ? null : Promise.reject(err)));
-    res.status(202).json({ data: CHECK_EMAIL });
+    res.status(202).json({ data: answer });
   });
 
   authRouter.post('/auth/login', authLimit, async (req, res) => {

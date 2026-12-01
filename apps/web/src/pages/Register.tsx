@@ -1,7 +1,7 @@
 import { api, useForm } from '@pet/client';
 import { isAdult, registerSchema } from '@pet/types';
 import { Alert, Button, Checkbox, Page, PasswordField, TextField } from '@pet/ui';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthHeading } from '../AuthHeading';
 
@@ -15,6 +15,8 @@ const legalLink = (path: string, label: string) => (
 export function Register() {
   // Compared on this screen only: the server is sent one password.
   const repeated = useRef('');
+  // A local server can be set to skip email verification, and says so in its answer.
+  const [ready, setReady] = useState(false);
   const form = useForm({
     schema: registerSchema,
     read: (data) => {
@@ -33,8 +35,20 @@ export function Register() {
       ...(input.password === repeated.current ? {} : { confirmPassword: 'The two passwords are not the same.' }),
       ...(isAdult(input.dateOfBirth) ? {} : { dateOfBirth: 'You must be 18 or older to create an account.' }),
     }),
-    send: (input) => api<{ message: string }>('/auth/register', input),
+    send: (input) => api<{ message: string; verified?: boolean }>('/auth/register', input),
+    onSuccess: (answer) => setReady(!!answer.verified),
   });
+
+  if (form.done && ready) {
+    return (
+      <Page title="You can log in">
+        <Alert tone="success">If the details are valid, your account is ready. No email is needed.</Alert>
+        <Link className="flex min-h-12 items-center justify-center rounded-full bg-primary font-semibold text-surface" to="/login">
+          Log in
+        </Link>
+      </Page>
+    );
+  }
 
   if (form.done) {
     return (
