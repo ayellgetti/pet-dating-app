@@ -110,7 +110,7 @@ Each item should include:
 | PDA-007 | API authorization test suite (RLS deferred; see doc 20) | P0 | In Progress |
 | PDA-008 | Social discovery | P1 | In Progress |
 | PDA-009 | Like/pass and mutual matches | P1 | In Progress |
-| PDA-010 | Match-based messaging | P1 | Planned |
+| PDA-010 | Match-based messaging | P1 | In Progress |
 | PDA-011 | Block/report/moderation | P0 | In Progress |
 | PDA-012 | Meetup workflow | P2 | Planned |
 | PDA-013 | Breeding policy and review workflow | P0 gate | Blocked pending expert review |

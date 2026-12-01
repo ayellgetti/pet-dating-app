@@ -185,11 +185,24 @@ Added 2026-12-01.
 - One decision (like, pass, or save) per acting pet, target pet, and social intent. The latest wins and can be taken back until there is a match.
 - A decision needs a target that the same search rules would show. Routes are `POST /pets/:petId/like|pass|save` with `petId` the acting pet and `targetPetId` in the body.
 - A mutual like creates one match for the pair, in one transaction that locks both pets. Database checks keep likes and matches social only and the pair in one order.
-- Once matched, decisions cannot change. An ended match is not revived. Unmatch arrives in 2.4.
+- Once matched, decisions cannot change. An ended match is not revived.
 - A match is visible, to both or neither, only while both owners are active, neither pet is hidden or deleted, and no block or report exists either way. Pausing a pet keeps its matches. Approved photos of a matched pet are readable by the other owner.
 - A new match writes a notification for each owner who has match notifications on. It holds only the match id. Nothing is emailed or pushed.
 - At most 100 likes per account in 24 hours, a provisional limit. Taking a like back does not restore the allowance. Reactions are also rate-limited per network address.
 - Likes are never shown to the other owner before a match.
+
+## ADR-018 Match chat and unmatch
+
+Added 2026-12-01.
+
+- A match is its own conversation. Messages reference the match, and its two owners are the participants. The separate `conversations` and `conversation_participants` tables proposed in doc 09 are not created, and the routes are under `/matches/:matchId` in place of `/conversations`.
+- Text only, 1 to 2000 characters. No editing, deleting, attachments, read receipts, or typing indicators.
+- Reading and sending need an `ACTIVE` account and a visible match (ADR-017), so a block, report, suspension, or hidden or deleted pet closes the chat to both. Lifting a block restores the history. A paused pet keeps its chat.
+- Either owner can unmatch, from any signed-in account, even when the match is already hidden. It is final.
+- At most 30 messages per account in any minute, a provisional limit, plus a limit per network address.
+- No realtime transport: clients ask again for the newest page. Realtime remains open.
+- Staff have no route to messages. The controlled, audited escalation in doc 04 is not built, so a report about chat carries only what the reporter writes.
+- Messages are stored as plain text and kept after unmatch until a retention rule exists. New messages create no notification.
 
 ## ADR-004 Pets, media, and intents
 

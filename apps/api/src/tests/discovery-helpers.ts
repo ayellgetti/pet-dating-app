@@ -67,3 +67,20 @@ export async function viewer(ids: Record<Spot, string>, email = 'viewer@example.
   return { ...owner, petId, search, found };
 }
 
+
+export type Owner = Awaited<ReturnType<typeof viewer>>;
+export type Action = 'like' | 'pass' | 'save';
+
+export const react = (me: Owner, action: Action, targetPetId: string) =>
+  call(`/pets/${me.petId}/${action}`, { targetPetId }, { cookie: me.cookie });
+export async function pair(): Promise<{ ids: Record<Spot, string>; asha: Owner; ravi: Owner }> {
+  const ids = await places();
+  return { ids, asha: await viewer(ids, 'asha@example.test'), ravi: await viewer(ids, 'ravi@example.test') };
+}
+
+export async function matched() {
+  const people = await pair();
+  await react(people.asha, 'like', people.ravi.petId);
+  const second = await react(people.ravi, 'like', people.asha.petId);
+  return { ...people, matchId: second.body.data.matchId as string };
+}

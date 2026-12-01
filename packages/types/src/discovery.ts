@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requiredText } from './fields';
 import { TEMPERAMENT_TAGS } from './pets';
 
 /** Draft wording shown before a pet is offered for social discovery. Change the version when the text changes. */
@@ -20,6 +21,11 @@ export const LIKES_PER_DAY = 100;
 
 /** Like, pass or save another pet, as one of your own pets. Social only. */
 export const reactionSchema = z.strictObject({ targetPetId: z.uuid() });
+
+/** An abuse limit on chat, per account in any minute. Provisional. */
+export const MESSAGES_PER_MINUTE = 30;
+
+export const sendMessageSchema = z.strictObject({ body: requiredText(2000) });
 
 /** Social discovery only. There is no breeding search. */
 export const discoverySearchSchema = z.strictObject({

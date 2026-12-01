@@ -13,6 +13,7 @@ import {
   reportQuerySchema,
   reportStatusSchema,
   resetPasswordSchema,
+  sendMessageSchema,
   socialIntentSchema,
   updateMeSchema,
   updatePetSchema,
@@ -68,6 +69,9 @@ const OPERATIONS: Record<string, Operation> = {
   'get /pets/{petId}/saved': { summary: 'Pets this pet has saved', access: 'active owner', query: pageQuerySchema },
   'get /matches': { summary: 'Your matches', access: 'active owner', query: pageQuerySchema },
   'get /matches/{matchId}': { summary: 'One of your matches', access: 'active owner' },
+  'post /matches/{matchId}/unmatch': { summary: 'End a match for both owners', access: 'signed in', success: 204 },
+  'get /matches/{matchId}/messages': { summary: 'Messages in a match, newest first', access: 'active owner', query: pageQuerySchema },
+  'post /matches/{matchId}/messages': { summary: 'Send a text message to your match', access: 'active owner', body: sendMessageSchema, success: 201 },
   'get /notifications': { summary: 'Your match notifications', access: 'active owner', query: pageQuerySchema },
   'post /notifications/{id}/read': { summary: 'Mark a notification read', access: 'signed in', success: 204 },
 

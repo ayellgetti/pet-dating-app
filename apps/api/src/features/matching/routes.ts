@@ -1,4 +1,4 @@
-import { LIKES_PER_DAY, pageQuerySchema, reactionSchema } from '@pet/types';
+import { LIKES_PER_DAY, MESSAGES_PER_MINUTE, pageQuerySchema, reactionSchema, sendMessageSchema } from '@pet/types';
 import { Router, type Request, type Response } from 'express';
 import { prisma } from '../../db';
 import type { Prisma, ReactionAction } from '../../generated/prisma/client';
@@ -65,6 +65,18 @@ async function decide(tx: Prisma.TransactionClient, me: Side, them: Side, action
   return created.id;
 }
 
+/** The match, if this owner is in it and may still use it. */
+async function findMatch(db: Prisma.TransactionClient, matchId: string, viewerId: string) {
+  const match = await db.match.findFirst({ where: { AND: [{ id: matchId }, visibleMatches(viewerId)] }, select: { id: true } });
+  if (!match) throw notFound();
+}
+
+const toMessage = ({ senderOwnerId, ...message }: Prisma.MessageGetPayload<{ select: typeof messageSelect }>, viewerId: string) => ({
+  ...message,
+  mine: senderOwnerId === viewerId,
+});
+const messageSelect = { id: true, senderOwnerId: true, body: true, createdAt: true } satisfies Prisma.MessageSelect;
+
 function react(action: ReactionAction) {
   return async (req: Request, res: Response) => {
     const viewerId = req.user!.id;
@@ -101,6 +113,7 @@ function toMatch({ id, createdAt, intent, ownerAId, petA, petB }: Prisma.MatchGe
 export function createMatchingRouter() {
   const router = Router();
   const reactionLimit = rateLimit(60, 60_000);
+  const messageLimit = rateLimit(60, 60_000);
 
   router.post('/pets/:petId/like', reactionLimit, requireAuth, react('LIKE'));
   router.post('/pets/:petId/pass', reactionLimit, requireAuth, react('PASS'));
@@ -163,6 +176,50 @@ export function createMatchingRouter() {
     });
     if (!match) throw notFound();
     res.json({ data: toMatch(match, req.user!.id) });
+  });
+
+  // Ending a match is a safety action: any account may do it, even when the match is already hidden.
+  router.post('/matches/:matchId/unmatch', reactionLimit, requireAuth, async (req, res) => {
+    const userId = req.user!.id;
+    const mine = { id: uuidParam(req.params.matchId), OR: [{ ownerAId: userId }, { ownerBId: userId }] };
+    if (!(await prisma.match.findFirst({ where: mine, select: { id: true } }))) throw notFound();
+    await prisma.match.updateMany({ where: { ...mine, status: 'ACTIVE' }, data: { status: 'ENDED', endedAt: new Date() } });
+    res.status(204).end();
+  });
+
+  // Newest first: the first page is what to refresh, further pages are older. Staff have no route to messages.
+  router.get('/matches/:matchId/messages', requireAuth, async (req, res) => {
+    requireActive(req.user!);
+    const matchId = uuidParam(req.params.matchId);
+    const { cursor } = parse(pageQuerySchema, req.query);
+    await findMatch(prisma, matchId, req.user!.id);
+    const rows = await prisma.message.findMany({
+      where: { matchId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...pageArgs(cursor),
+      select: messageSelect,
+    });
+    const { data, meta } = toPage(rows, (m) => m.id, cursor);
+    res.json({ data: data.map((m) => toMessage(m, req.user!.id)), meta });
+  });
+
+  router.post('/matches/:matchId/messages', messageLimit, requireAuth, async (req, res) => {
+    requireActive(req.user!);
+    const matchId = uuidParam(req.params.matchId);
+    const { body } = parse(sendMessageSchema, req.body);
+    const senderOwnerId = req.user!.id;
+    const message = await prisma.$transaction(async (tx) => {
+      // My account first (for the cap), then the match, so an unmatch in progress is waited for.
+      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${senderOwnerId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT 1 FROM matches WHERE id = ${matchId}::uuid FOR UPDATE`;
+      await findMatch(tx, matchId, senderOwnerId);
+      const recent = await tx.message.count({ where: { senderOwnerId, createdAt: { gt: new Date(Date.now() - 60_000) } } });
+      if (recent >= MESSAGES_PER_MINUTE) {
+        throw new HttpError(429, 'MESSAGE_LIMIT', 'You are sending messages too quickly. Wait a moment and try again.');
+      }
+      return tx.message.create({ data: { matchId, senderOwnerId, body }, select: messageSelect });
+    });
+    res.status(201).json({ data: toMessage(message, senderOwnerId) });
   });
 
   // A notification is shown only while its match is.

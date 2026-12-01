@@ -59,6 +59,7 @@ model User {
   matchesAsB      Match[]          @relation("matchOwnerB")
   notifications   Notification[]
   likeEvents      LikeEvent[]
+  messages        Message[]
 
   @@map("users")
 }
@@ -477,6 +478,7 @@ model Match {
   ownerB User @relation("matchOwnerB", fields: [ownerBId], references: [id], onDelete: Cascade)
 
   notifications Notification[]
+  messages      Message[]
 
   @@unique([petAId, petBId, intent])
   @@index([ownerAId, status])
@@ -510,4 +512,20 @@ model LikeEvent {
 
   @@index([ownerId, createdAt])
   @@map("like_events")
+}
+
+/// A match is its own conversation: the participants are its two owners.
+model Message {
+  id            String   @id @default(uuid()) @db.Uuid
+  matchId       String   @map("match_id") @db.Uuid
+  senderOwnerId String   @map("sender_owner_id") @db.Uuid
+  body          String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderOwnerId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([senderOwnerId, createdAt])
+  @@map("messages")
 }

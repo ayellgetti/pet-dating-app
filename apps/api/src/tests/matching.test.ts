@@ -4,32 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { describe, test } from 'node:test';
 import { saveFile } from '../features/media/storage';
 import { prisma } from '../db';
-import { other, places, viewer, type Spot } from './discovery-helpers';
+import { matched, other, pair, places, react, viewer, type Owner } from './discovery-helpers';
 import { base, call, signedInOwner, useTestServer } from './helpers';
 
 useTestServer();
 
-type Owner = Awaited<ReturnType<typeof viewer>>;
-type Action = 'like' | 'pass' | 'save';
-
-const react = (me: Owner, action: Action, targetPetId: string) =>
-  call(`/pets/${me.petId}/${action}`, { targetPetId }, { cookie: me.cookie });
 const undo = (me: Owner, targetPetId: string) =>
   call(`/pets/${me.petId}/reactions/${targetPetId}`, undefined, { cookie: me.cookie, method: 'DELETE' });
 const get = (me: { cookie: string }, path: string) => call(path, undefined, { cookie: me.cookie });
 const matchIds = async (me: Owner) => (await get(me, '/matches')).body.data.map((m: { matchId: string }) => m.matchId);
-
-async function pair(): Promise<{ ids: Record<Spot, string>; asha: Owner; ravi: Owner }> {
-  const ids = await places();
-  return { ids, asha: await viewer(ids, 'asha@example.test'), ravi: await viewer(ids, 'ravi@example.test') };
-}
-
-async function matched() {
-  const people = await pair();
-  await react(people.asha, 'like', people.ravi.petId);
-  const second = await react(people.ravi, 'like', people.asha.petId);
-  return { ...people, matchId: second.body.data.matchId as string };
-}
 
 describe('like, pass and save', () => {
   test('one decision per pet pair; the latest wins; decided pets leave search until undone', async () => {
