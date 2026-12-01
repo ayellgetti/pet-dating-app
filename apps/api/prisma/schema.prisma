@@ -55,6 +55,10 @@ model User {
   reportsMade     Report[]         @relation("reporter")
   reportsReceived Report[]         @relation("reported")
   locationChanges LocationChange[]
+  matchesAsA      Match[]          @relation("matchOwnerA")
+  matchesAsB      Match[]          @relation("matchOwnerB")
+  notifications   Notification[]
+  likeEvents      LikeEvent[]
 
   @@map("users")
 }
@@ -146,6 +150,11 @@ model Pet {
   intents PetIntent[]
   media   Media[]
   reports Report[]
+
+  reactionsMade     Reaction[] @relation("reactionActor")
+  reactionsReceived Reaction[] @relation("reactionTarget")
+  matchesAsA        Match[]    @relation("matchPetA")
+  matchesAsB        Match[]    @relation("matchPetB")
 
   @@index([ownerId])
   @@index([species, status])
@@ -414,4 +423,91 @@ model AuditLog {
   @@index([createdAt])
   @@index([targetId])
   @@map("audit_logs")
+}
+
+enum ReactionAction {
+  LIKE
+  PASS
+  SAVE
+}
+
+enum MatchStatus {
+  ACTIVE
+  ENDED
+}
+
+enum NotificationType {
+  MATCH_CREATED
+}
+
+/// The latest decision one pet's owner made about another pet. A database check keeps it social only.
+model Reaction {
+  id           String         @id @default(uuid()) @db.Uuid
+  actorOwnerId String         @map("actor_owner_id") @db.Uuid
+  actorPetId   String         @map("actor_pet_id") @db.Uuid
+  targetPetId  String         @map("target_pet_id") @db.Uuid
+  intent       PetIntentType
+  action       ReactionAction
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  actorPet  Pet @relation("reactionActor", fields: [actorPetId], references: [id], onDelete: Cascade)
+  targetPet Pet @relation("reactionTarget", fields: [targetPetId], references: [id], onDelete: Cascade)
+
+  @@unique([actorPetId, targetPetId, intent])
+  @@index([targetPetId])
+  @@map("likes")
+}
+
+/// One per pair of pets and intent. Database checks keep pet A before pet B, and the intent social.
+model Match {
+  id        String        @id @default(uuid()) @db.Uuid
+  petAId    String        @map("pet_a_id") @db.Uuid
+  petBId    String        @map("pet_b_id") @db.Uuid
+  ownerAId  String        @map("owner_a_id") @db.Uuid
+  ownerBId  String        @map("owner_b_id") @db.Uuid
+  intent    PetIntentType
+  status    MatchStatus   @default(ACTIVE)
+  createdAt DateTime      @default(now()) @map("created_at")
+  endedAt   DateTime?     @map("ended_at")
+
+  petA   Pet  @relation("matchPetA", fields: [petAId], references: [id], onDelete: Cascade)
+  petB   Pet  @relation("matchPetB", fields: [petBId], references: [id], onDelete: Cascade)
+  ownerA User @relation("matchOwnerA", fields: [ownerAId], references: [id], onDelete: Cascade)
+  ownerB User @relation("matchOwnerB", fields: [ownerBId], references: [id], onDelete: Cascade)
+
+  notifications Notification[]
+
+  @@unique([petAId, petBId, intent])
+  @@index([ownerAId, status])
+  @@index([ownerBId, status])
+  @@map("matches")
+}
+
+/// Holds only a reference, never names or message text.
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  ownerId   String           @map("owner_id") @db.Uuid
+  type      NotificationType
+  matchId   String           @map("match_id") @db.Uuid
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@map("notifications")
+}
+
+/// When an owner liked something, to enforce the daily cap. Separate from likes so taking one back frees nothing.
+model LikeEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@map("like_events")
 }

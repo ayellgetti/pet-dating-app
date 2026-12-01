@@ -4,73 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { describe, test } from 'node:test';
 import { bandFor } from '../features/discovery/distance';
 import { saveFile } from '../features/media/storage';
-import type { Prisma } from '../generated/prisma/client';
 import { prisma } from '../db';
+import { other, places, social, viewer } from './discovery-helpers';
 import { base, call, signedInOwner, useTestServer } from './helpers';
 
 useTestServer();
-
-// Latitude 0.009 degrees is about 1 km. Names give the distance from "home".
-const SPOTS = { home: 18.5, km3: 18.527, km10: 18.59, km30: 18.77, km80: 19.22 };
-type Spot = keyof typeof SPOTS;
-
-async function places() {
-  const entries = await Promise.all(
-    Object.entries(SPOTS).map(async ([name, latitude]) => {
-      const row = await prisma.locality.create({
-        data: { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', name, latitude, longitude: 73.8123, source: 'test' },
-      });
-      return [name, row.id] as const;
-    }),
-  );
-  return Object.fromEntries(entries) as Record<Spot, string>;
-}
-
-const social = { intent: 'SOCIAL', discoveryEnabled: true, noticeVersion: DISCOVERY_NOTICE.version, ownerConsentAt: new Date() } as const;
-
-/** Another owner with one discoverable dog, written straight to the database. */
-async function other(
-  localityId: string | null,
-  {
-    pet = {},
-    profile = {},
-    status = 'ACTIVE',
-    intent = social,
-  }: {
-    pet?: Partial<Prisma.PetCreateWithoutOwnerInput>;
-    profile?: Partial<Prisma.OwnerProfileUncheckedCreateWithoutUserInput>;
-    status?: Prisma.UserCreateInput['status'];
-    intent?: Prisma.PetIntentCreateWithoutPetInput;
-  } = {},
-) {
-  const user = await prisma.user.create({
-    data: {
-      email: `${randomUUID()}@example.test`,
-      passwordHash: 'unused',
-      dateOfBirth: new Date('1990-01-01'),
-      adultConfirmedAt: new Date(),
-      status,
-      profile: { create: { displayName: 'Ravi', localityId, ...profile } },
-      pets: { create: { name: 'Rex', species: 'DOG', status: 'ACTIVE', ...pet, intents: { create: intent } } },
-    },
-    include: { pets: true },
-  });
-  return { ownerId: user.id, petId: user.pets[0]!.id };
-}
-
-/** A signed-in owner at home with a dog offered for social discovery, using the real routes. */
-async function viewer(ids: Record<Spot, string>) {
-  const owner = await signedInOwner('viewer@example.test');
-  await call('/me', { localityId: ids.home }, { cookie: owner.cookie, method: 'PATCH' });
-  const pet = await call('/pets', { species: 'DOG', name: 'Biscuit', temperament: ['CALM', 'PLAYFUL'] }, { cookie: owner.cookie });
-  const petId = pet.body.data.id as string;
-  await call(`/pets/${petId}`, { status: 'ACTIVE' }, { cookie: owner.cookie, method: 'PATCH' });
-  const intent = { discoveryEnabled: true, acknowledgeDiscoveryNotice: true };
-  assert.equal((await call(`/pets/${petId}/intents/SOCIAL`, intent, { cookie: owner.cookie, method: 'PUT' })).status, 200);
-  const search = (extra: Record<string, unknown> = {}) => call('/discovery/search', { petId, ...extra }, { cookie: owner.cookie });
-  const found = async (extra: Record<string, unknown> = {}) => (await search(extra)).body.data.map((c: { petId: string }) => c.petId);
-  return { ...owner, petId, search, found };
-}
 
 describe('distance bands', () => {
   test('boundaries are inclusive and nothing beyond 50 km has a band', () => {
@@ -162,6 +100,8 @@ describe('who appears', () => {
     });
     const reported = await other(ids.home);
     await prisma.report.create({ data: { reporterId: me.id, targetOwnerId: reported.ownerId, category: 'OTHER' } });
+    const reportedMe = await other(ids.home);
+    await prisma.report.create({ data: { reporterId: reportedMe.ownerId, targetOwnerId: me.id, category: 'OTHER' } });
     // A second pet of the viewer's own, also discoverable.
     await prisma.pet.create({ data: { ownerId: me.id, name: 'Mine', species: 'DOG', status: 'ACTIVE', intents: { create: social } } });
 

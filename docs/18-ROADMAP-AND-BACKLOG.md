@@ -109,7 +109,7 @@ Each item should include:
 | PDA-006 | Intent separation | P0 | In Progress |
 | PDA-007 | API authorization test suite (RLS deferred; see doc 20) | P0 | In Progress |
 | PDA-008 | Social discovery | P1 | In Progress |
-| PDA-009 | Like/pass and mutual matches | P1 | Planned |
+| PDA-009 | Like/pass and mutual matches | P1 | In Progress |
 | PDA-010 | Match-based messaging | P1 | Planned |
 | PDA-011 | Block/report/moderation | P0 | In Progress |
 | PDA-012 | Meetup workflow | P2 | Planned |

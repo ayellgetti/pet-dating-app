@@ -8,6 +8,7 @@ import {
   loginSchema,
   mediaDecisionSchema,
   pageQuerySchema,
+  reactionSchema,
   registerSchema,
   reportQuerySchema,
   reportStatusSchema,
@@ -60,6 +61,15 @@ const OPERATIONS: Record<string, Operation> = {
 
   'get /localities': { summary: 'Places an owner can choose, without coordinates', access: 'signed in' },
   'post /discovery/search': { summary: 'Social discovery near your location', access: 'active owner', body: discoverySearchSchema },
+  'post /pets/{petId}/like': { summary: 'Like another pet. A mutual like creates a match.', access: 'active owner', body: reactionSchema },
+  'post /pets/{petId}/pass': { summary: 'Pass on another pet', access: 'active owner', body: reactionSchema },
+  'post /pets/{petId}/save': { summary: 'Save another pet for later', access: 'active owner', body: reactionSchema },
+  'delete /pets/{petId}/reactions/{targetPetId}': { summary: 'Take back a like, pass or save', access: 'signed in', success: 204 },
+  'get /pets/{petId}/saved': { summary: 'Pets this pet has saved', access: 'active owner', query: pageQuerySchema },
+  'get /matches': { summary: 'Your matches', access: 'active owner', query: pageQuerySchema },
+  'get /matches/{matchId}': { summary: 'One of your matches', access: 'active owner' },
+  'get /notifications': { summary: 'Your match notifications', access: 'active owner', query: pageQuerySchema },
+  'post /notifications/{id}/read': { summary: 'Mark a notification read', access: 'signed in', success: 204 },
 
   'get /pets': { summary: 'Your pets', access: 'signed in' },
   'post /pets': { summary: 'Add a pet', access: 'verified owner', body: createPetSchema, success: 201 },

@@ -169,7 +169,7 @@ Added 2026-12-01.
 
 - Search is social only. There is no breeding search.
 - The searching account must be `ACTIVE`, and the searching pet must itself be `ACTIVE`, offered for social discovery with the current notice, and its owner must have a location.
-- Another pet appears only if it meets the same pet conditions, its owner is `ACTIVE` with a location, no block exists either way, the viewer has never reported that owner, and the distance band is within the radius.
+- Another pet appears only if it meets the same pet conditions, its owner is `ACTIVE` with a location, no block exists either way, neither has reported the other (changed in 2.3), the distance band is within the radius, and the searching pet has not already liked, passed, or saved it.
 - Same species only. Species preferences, and therefore cross-species results, are not built.
 - Filters: radius (5, 15, or 50 km), age band, size, activity level, and temperament.
 - Ordering: nearest band first, then pet id. No score and no popularity. Cards list temperament traits shared with the searching pet. The weighted ranking in doc 12 is not built.
@@ -177,6 +177,19 @@ Added 2026-12-01.
 - Offering a pet requires acknowledging the discovery notice, whose wording is a draft. Changing the notice version removes pets from discovery until acknowledged again.
 - Approved pet photos can be read by active accounts that could discover the pet. The radius is not checked for photo requests.
 - Searches are limited to 60 a minute per network address. There is no per-account limit.
+
+## ADR-017 Likes, matches, and notifications
+
+Added 2026-12-01.
+
+- One decision (like, pass, or save) per acting pet, target pet, and social intent. The latest wins and can be taken back until there is a match.
+- A decision needs a target that the same search rules would show. Routes are `POST /pets/:petId/like|pass|save` with `petId` the acting pet and `targetPetId` in the body.
+- A mutual like creates one match for the pair, in one transaction that locks both pets. Database checks keep likes and matches social only and the pair in one order.
+- Once matched, decisions cannot change. An ended match is not revived. Unmatch arrives in 2.4.
+- A match is visible, to both or neither, only while both owners are active, neither pet is hidden or deleted, and no block or report exists either way. Pausing a pet keeps its matches. Approved photos of a matched pet are readable by the other owner.
+- A new match writes a notification for each owner who has match notifications on. It holds only the match id. Nothing is emailed or pushed.
+- At most 100 likes per account in 24 hours, a provisional limit. Taking a like back does not restore the allowance. Reactions are also rate-limited per network address.
+- Likes are never shown to the other owner before a match.
 
 ## ADR-004 Pets, media, and intents
 

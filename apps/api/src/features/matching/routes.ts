@@ -1,0 +1,191 @@
+import { LIKES_PER_DAY, pageQuerySchema, reactionSchema } from '@pet/types';
+import { Router, type Request, type Response } from 'express';
+import { prisma } from '../../db';
+import type { Prisma, ReactionAction } from '../../generated/prisma/client';
+import { HttpError, notFound, parse, rateLimit, uuidParam } from '../../lib/http';
+import { pageArgs, toPage } from '../../lib/pagination';
+import { requireAuth } from '../auth/session';
+import { bandBetween, cardSelect, toCard } from '../discovery/card';
+import { discoverableBy, loadSearcher, requireActive, visibleMatches } from '../discovery/eligibility';
+
+const alreadyMatched = () => new HttpError(409, 'ALREADY_MATCHED', 'You are already matched with this pet.');
+const pairOf = (a: string, b: string) => (a < b ? { petAId: a, petBId: b } : { petAId: b, petBId: a });
+
+/** Both pets, in id order, so that everything deciding about one pair takes turns. */
+const lockPets = (tx: Prisma.TransactionClient, a: string, b: string) =>
+  tx.$queryRaw`SELECT 1 FROM pets WHERE id IN (${a}::uuid, ${b}::uuid) ORDER BY id FOR UPDATE`;
+
+type Side = { petId: string; ownerId: string };
+
+/** Records a decision and, when both sides like each other, the match and its notifications. */
+async function decide(tx: Prisma.TransactionClient, me: Side, them: Side, action: ReactionAction) {
+  // Locks, always in this order: my account (for the daily cap), then both pets by id, so that two
+  // likes arriving together take turns and the second one sees the first.
+  await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${me.ownerId}::uuid FOR UPDATE`;
+  await lockPets(tx, me.petId, them.petId);
+
+  const pair = pairOf(me.petId, them.petId);
+  const match = await tx.match.findUnique({ where: { petAId_petBId_intent: { ...pair, intent: 'SOCIAL' } } });
+  if (match && action !== 'LIKE') throw alreadyMatched();
+
+  const key = { actorPetId: me.petId, targetPetId: them.petId, intent: 'SOCIAL' as const };
+  const where = { actorPetId_targetPetId_intent: key };
+  const current = await tx.reaction.findUnique({ where, select: { action: true } });
+  // Repeating a decision changes nothing, so it does not count against the cap either.
+  if (current?.action !== action) {
+    if (action === 'LIKE') {
+      // Older entries no longer matter, so they are not kept.
+      await tx.likeEvent.deleteMany({ where: { ownerId: me.ownerId, createdAt: { lte: new Date(Date.now() - 86_400_000) } } });
+      if ((await tx.likeEvent.count({ where: { ownerId: me.ownerId } })) >= LIKES_PER_DAY) {
+        throw new HttpError(429, 'LIKE_LIMIT', 'You have reached the daily limit of likes. Try again tomorrow.');
+      }
+      await tx.likeEvent.create({ data: { ownerId: me.ownerId } });
+    }
+    await tx.reaction.upsert({ where, create: { ...key, actorOwnerId: me.ownerId, action }, update: { action } });
+  }
+
+  if (match) return match.status === 'ACTIVE' ? match.id : null;
+  if (action !== 'LIKE') return null;
+  const liked = await tx.reaction.findFirst({
+    where: { actorPetId: them.petId, targetPetId: me.petId, intent: 'SOCIAL', action: 'LIKE' },
+    select: { id: true },
+  });
+  if (!liked) return null;
+
+  const [a, b] = pair.petAId === me.petId ? [me, them] : [them, me];
+  const created = await tx.match.create({ data: { ...pair, ownerAId: a.ownerId, ownerBId: b.ownerId, intent: 'SOCIAL' } });
+  // Written with the match, so a notification exists exactly when the match does.
+  const wanting = await tx.ownerProfile.findMany({
+    where: { userId: { in: [me.ownerId, them.ownerId] }, notifyMatches: true },
+    select: { userId: true },
+  });
+  await tx.notification.createMany({
+    data: wanting.map(({ userId }) => ({ ownerId: userId, type: 'MATCH_CREATED' as const, matchId: created.id })),
+  });
+  return created.id;
+}
+
+function react(action: ReactionAction) {
+  return async (req: Request, res: Response) => {
+    const viewerId = req.user!.id;
+    const { pet, locality } = await loadSearcher(req.user!, uuidParam(req.params.petId));
+    const { targetPetId } = parse(reactionSchema, req.body);
+    // The same rules as search: a pet that could not be found cannot be decided on by guessing its id.
+    const target = await prisma.pet.findFirst({
+      where: { AND: [discoverableBy(viewerId), { id: targetPetId, species: pet.species }] },
+      select: { ownerId: true, owner: { select: { profile: { select: { locality: true } } } } },
+    });
+    if (!target || bandBetween(locality, target.owner.profile?.locality) === null) throw notFound();
+    const matchId = await prisma.$transaction((tx) =>
+      decide(tx, { petId: pet.id, ownerId: viewerId }, { petId: targetPetId, ownerId: target.ownerId }, action),
+    );
+    res.json({ data: { action, matchId } });
+  };
+}
+
+const matchSelect = {
+  id: true,
+  createdAt: true,
+  intent: true,
+  ownerAId: true,
+  petA: { select: cardSelect },
+  petB: { select: cardSelect },
+} satisfies Prisma.MatchSelect;
+
+function toMatch({ id, createdAt, intent, ownerAId, petA, petB }: Prisma.MatchGetPayload<{ select: typeof matchSelect }>, viewerId: string) {
+  const [mine, theirs] = ownerAId === viewerId ? [petA, petB] : [petB, petA];
+  const band = bandBetween(mine.owner.profile?.locality, theirs.owner.profile?.locality);
+  return { matchId: id, createdAt, intent, myPetId: mine.id, pet: toCard(theirs, band, mine.temperament) };
+}
+
+export function createMatchingRouter() {
+  const router = Router();
+  const reactionLimit = rateLimit(60, 60_000);
+
+  router.post('/pets/:petId/like', reactionLimit, requireAuth, react('LIKE'));
+  router.post('/pets/:petId/pass', reactionLimit, requireAuth, react('PASS'));
+  router.post('/pets/:petId/save', reactionLimit, requireAuth, react('SAVE'));
+
+  // Taking a decision back is allowed even when the other pet is no longer discoverable.
+  router.delete('/pets/:petId/reactions/:targetPetId', reactionLimit, requireAuth, async (req, res) => {
+    const petId = uuidParam(req.params.petId);
+    const targetPetId = uuidParam(req.params.targetPetId);
+    if (!(await prisma.pet.findFirst({ where: { id: petId, ownerId: req.user!.id, deletedAt: null }, select: { id: true } }))) {
+      throw notFound();
+    }
+    await prisma.$transaction(async (tx) => {
+      // Locked, so the other side's like cannot create the match between this check and the removal.
+      await lockPets(tx, petId, targetPetId);
+      if (await tx.match.findFirst({ where: { ...pairOf(petId, targetPetId), intent: 'SOCIAL' }, select: { id: true } })) {
+        throw alreadyMatched();
+      }
+      await tx.reaction.deleteMany({ where: { actorPetId: petId, targetPetId } });
+    });
+    res.status(204).end();
+  });
+
+  router.get('/pets/:petId/saved', requireAuth, async (req, res) => {
+    const viewerId = req.user!.id;
+    const { pet, locality } = await loadSearcher(req.user!, uuidParam(req.params.petId));
+    const { cursor } = parse(pageQuerySchema, req.query);
+    const rows = await prisma.reaction.findMany({
+      where: { actorPetId: pet.id, action: 'SAVE', targetPet: { AND: [discoverableBy(viewerId), { species: pet.species }] } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...pageArgs(cursor),
+      select: { id: true, targetPet: { select: cardSelect } },
+    });
+    const { data, meta } = toPage(rows, (r) => r.id, cursor);
+    const cards = data.flatMap(({ targetPet }) => {
+      const band = bandBetween(locality, targetPet.owner.profile?.locality);
+      return band === null ? [] : [toCard(targetPet, band, pet.temperament)];
+    });
+    res.json({ data: cards, meta });
+  });
+
+  router.get('/matches', requireAuth, async (req, res) => {
+    requireActive(req.user!);
+    const { cursor } = parse(pageQuerySchema, req.query);
+    const rows = await prisma.match.findMany({
+      where: visibleMatches(req.user!.id),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...pageArgs(cursor),
+      select: matchSelect,
+    });
+    const { data, meta } = toPage(rows, (m) => m.id, cursor);
+    res.json({ data: data.map((m) => toMatch(m, req.user!.id)), meta });
+  });
+
+  router.get('/matches/:matchId', requireAuth, async (req, res) => {
+    requireActive(req.user!);
+    const match = await prisma.match.findFirst({
+      where: { AND: [{ id: uuidParam(req.params.matchId) }, visibleMatches(req.user!.id)] },
+      select: matchSelect,
+    });
+    if (!match) throw notFound();
+    res.json({ data: toMatch(match, req.user!.id) });
+  });
+
+  // A notification is shown only while its match is.
+  router.get('/notifications', requireAuth, async (req, res) => {
+    requireActive(req.user!);
+    const { cursor } = parse(pageQuerySchema, req.query);
+    const rows = await prisma.notification.findMany({
+      where: { ownerId: req.user!.id, match: visibleMatches(req.user!.id) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...pageArgs(cursor),
+      select: { id: true, type: true, matchId: true, readAt: true, createdAt: true },
+    });
+    res.json(toPage(rows, (n) => n.id, cursor));
+  });
+
+  router.post('/notifications/:id/read', requireAuth, async (req, res) => {
+    const { count } = await prisma.notification.updateMany({
+      where: { id: uuidParam(req.params.id), ownerId: req.user!.id },
+      data: { readAt: new Date() },
+    });
+    if (!count) throw notFound();
+    res.status(204).end();
+  });
+
+  return router;
+}
