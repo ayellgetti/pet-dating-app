@@ -21,6 +21,7 @@ All notable project changes should be recorded here.
 - 2026-12-01: Phase 1 slice 5b. Owner screens for the profile and avatar, privacy and notification settings, pets and photos, separate social and breeding intents, owner public profiles, blocking, reporting, and account deletion requests.
 - 2026-12-01: Phase 1 slice 5c. Moderator app (installable PWA) with staff sign-in, report queue and case handling, photo review, and an audit log for administrators. Shared client code moved to `packages/client`.
 - 2026-12-01: Phase 1 slice 5d. Marketing site (installable PWA) with safety and draft legal pages, and an OpenAPI document with Swagger UI, off unless in development or enabled. New dependency: `swagger-ui-express`.
+- 2026-12-01: Location options for Phase 2 (`docs/22`) and ADR-015: distance between owner-chosen locality centres, with no owner coordinates. Not built. Launch cities are Mumbai, Pune, and Bengaluru, with an unapproved draft locality list from GeoNames (CC BY 4.0).
 
 ### Changed
 - Approved the technical stack in `/docs/08-TECHNICAL-ARCHITECTURE.md`: Node.js 20, pnpm workspaces, Turborepo, React 18 installable PWAs (`vite-plugin-pwa`, shell cache only) for `apps/web`, `apps/crm`, and `apps/website`, Express, Prisma, PostgreSQL, Redis, and optional OpenAI. Supabase is no longer the proposed backend.

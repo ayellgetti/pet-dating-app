@@ -131,6 +131,30 @@ Added 2026-12-01.
 - `@scarf/scarf`, an install-time usage tracker pulled in by Swagger UI, is not allowed to run.
 - Open: React Router 6 has two moderate advisories fixed only in version 7. No user input reaches `Link` or `useNavigate`, and there is no server rendering. Moving to version 7 changes ADR-001 and needs approval.
 
+## ADR-015 Location and distance for discovery
+
+Decided 2026-12-01: option B in `/docs/22-LOCATION-OPTIONS.md`. Not built.
+
+- Owners choose a locality from a table the server holds. Each locality has one centre point.
+- Distance is calculated between locality centres, stored and compared in metres, and shown only as a band. No response contains coordinates.
+- Owner coordinates are not collected. No maps or geocoding vendor is used. This replaces free-text city or area for discovery.
+- No geospatial database extension until query measurements call for one.
+- Known limit: a determined person can infer a target's locality from distance bands or radius filters, even when the locality name is hidden. Owners must be told before joining discovery.
+
+Also decided 2026-12-01 (questions 3 to 6 of the options document):
+
+- An owner who hides the locality name can appear in discovery with a distance band, after a clear notice that the locality could still be inferred.
+- An owner may choose a whole city instead of a locality. It needs its own centre point.
+- An owner can change location at most 3 times in 24 hours.
+- Bands are same locality, within 5 km, 5 to 15 km, and 15 to 50 km. Radius filters are 5, 15, and 50 km.
+
+- Launch cities are Mumbai, Pune, and Bengaluru.
+- Pets more than 50 km apart are not shown to each other in discovery.
+
+The GeoNames postal code file was checked on 2026-12-01 and is not accurate enough for the launch cities. The GeoNames gazetteer, a different file, was checked the same day and is usable as a starting point for a curated list. It has not been adopted yet. OpenStreetMap may be able to fill gaps under conditions listed in section 7 of the options document, pending legal confirmation.
+
+Still open: the data source and its licence, which surrounding towns count as part of each launch city, and legal review of location data.
+
 ## ADR-004 Pets, media, and intents
 
 Initial species values are domestic and configurable in `packages/types`: dog, cat, bird, rabbit, fish, small mammal, and reptile. They are not a claim that every species is legally appropriate in every Indian state.
@@ -169,7 +193,7 @@ Matches, chat, and discovery filters that consult blocks arrive in Phase 2. The 
 | Save collection | Phase 2 |
 | Payments, ads, premium entitlements | Phase 5 |
 | OpenAI advisor and Redis cache reads | Separate spec required |
-| Maps and approximate distance | Before Phase 2 ranking |
+| Maps or geocoding vendor | Not used for distance (ADR-015) |
 | Production hosting, SMS, push, OAuth | Open |
 | PostgreSQL row-level security | Optional later hardening |
 | Hard deletion and retention periods | After legal review |

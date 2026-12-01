@@ -56,7 +56,7 @@ Exit criteria: an adult can register, verify email from the local outbox, edit a
 Status: not started.
 
 - Social discovery only. Breeding rows with `discovery_enabled = false` stay out.
-- Filters, city or approximate distance after a location ADR.
+- Filters, and distance bands between chosen localities (doc 20, ADR-015).
 - Like, pass, and save.
 - One mutual match per canonical pet pair and social intent.
 - Match notification records.
