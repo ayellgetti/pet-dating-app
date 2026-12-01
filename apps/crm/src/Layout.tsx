@@ -3,6 +3,8 @@ import { Alert, Button } from '@pet/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Dropdown } from './Dropdown';
+import { Notifications } from './Notifications';
 import { isAdmin, isModerator, type Staff } from './session';
 
 export function SignOut() {
@@ -61,6 +63,8 @@ const PAGES: Record<string, string> = {
   media: 'Photos',
   'deletion-requests': 'Deletion requests',
   audit: 'Audit log',
+  profile: 'Your profile',
+  password: 'Change password',
 };
 
 function Breadcrumbs() {
@@ -129,13 +133,14 @@ export function Layout({ me, children }: { me: Staff | null | undefined; childre
   }, [open]);
 
   const name = staff?.displayName || staff?.email || '';
+  const role = staff && isAdmin(staff) ? 'Administrator' : 'Moderator';
   // Only a wide screen can be narrow: the phone menu always shows the names.
   const hidden = narrow ? 'md:sr-only' : '';
 
   return (
     <div className={`flex min-h-screen flex-col ${staff ? 'md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_1fr]' : ''}`}>
       {staff ? (
-        <header className="flex min-h-16 items-center gap-3 border-b border-line bg-surface px-4 md:col-start-2 md:row-start-1 md:px-6">
+        <header className="relative flex min-h-16 items-center gap-3 border-b border-line bg-surface px-4 md:col-start-2 md:row-start-1 md:px-6">
           <button
             ref={button}
             type="button"
@@ -148,15 +153,45 @@ export function Layout({ me, children }: { me: Staff | null | undefined; childre
             <Icon d={ICONS.menu} />
           </button>
           <Breadcrumbs />
-          <div role="group" aria-label="Signed in" className="ml-auto flex min-w-0 items-center gap-3 py-2">
-            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-bold text-primary-strong">
-              {name.charAt(0).toUpperCase()}
-            </span>
-            <p className="min-w-0 text-sm leading-tight">
-              <span className="block truncate font-semibold">{name}</span>
-              <span className="block text-muted">{isAdmin(staff) ? 'Administrator' : 'Moderator'}</span>
-            </p>
-            <SignOut />
+          <div className="ml-auto flex min-w-0 items-center gap-2 py-2">
+            <Notifications />
+            <Dropdown
+              label={`Account menu for ${name}, ${role}`}
+              panel="Account"
+              trigger={
+                <>
+                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-bold text-primary-strong">
+                    {name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden min-w-0 pr-3 text-left text-sm leading-tight sm:block">
+                    <span className="block max-w-40 truncate font-semibold">{name}</span>
+                    <span className="block text-muted">{role}</span>
+                  </span>
+                </>
+              }
+            >
+              <p className="border-b border-line px-3 py-2 text-sm">
+                <span className="block font-semibold">{name}</span>
+                <span className="block break-all text-muted">{staff.email}</span>
+              </p>
+              <ul className="py-1">
+                {(
+                  [
+                    ['/profile', 'Profile'],
+                    ['/password', 'Change password'],
+                  ] as const
+                ).map(([to, label]) => (
+                  <li key={to}>
+                    <Link to={to} className="flex min-h-11 items-center rounded-xl px-3 hover:bg-primary-soft">
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-col gap-2 border-t border-line p-1 pt-2">
+                <SignOut />
+              </div>
+            </Dropdown>
           </div>
         </header>
       ) : (

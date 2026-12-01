@@ -1,11 +1,12 @@
-import { CONSENT_VERSION, deletionRequestSchema, LOCATION_CHANGES_PER_DAY, updateMeSchema } from '@pet/types';
+import { changePasswordSchema, CONSENT_VERSION, deletionRequestSchema, LOCATION_CHANGES_PER_DAY, updateMeSchema } from '@pet/types';
 import { Router } from 'express';
 import { prisma } from '../../db';
 import type { Locality, OwnerProfile, Prisma } from '../../generated/prisma/client';
 import { HttpError, notFound, parse, rateLimit, uuidParam } from '../../lib/http';
-import { verifyPassword } from '../../lib/security';
+import { hashPassword, verifyPassword } from '../../lib/security';
 import { audit } from '../audit/audit';
-import { requireAuth } from '../auth/session';
+import { requireAuth, startSession } from '../auth/session';
+import { sendEmail } from '../email/outbox';
 import { toPlace } from '../localities/place';
 import { approvedAvatarId, findShownProfile } from '../media/avatar';
 
@@ -111,6 +112,32 @@ export function createOwnersRouter() {
       await tx.consent.createMany({ data: consents });
     });
     res.json({ data: await loadMe(userId) });
+  });
+
+  // Needs the current password, so a device left signed in cannot take the account over.
+  router.post('/me/password', passwordLimit, requireAuth, async (req, res) => {
+    const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
+    const { id: userId, email } = req.user!;
+    const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
+    if (!(await verifyPassword(currentPassword, passwordHash))) throw new HttpError(403, 'INVALID_PASSWORD', 'The current password is incorrect.');
+    if (newPassword === currentPassword) {
+      const fields = [{ path: 'newPassword', message: 'Choose a different password.' }];
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Please review the submitted information.', fields);
+    }
+    const next = await hashPassword(newPassword);
+    await prisma.$transaction(async (tx) => {
+      // Matching the checked hash means a reset or another change in between cancels this one.
+      const { count } = await tx.user.updateMany({ where: { id: userId, passwordHash }, data: { passwordHash: next } });
+      if (!count) throw new HttpError(409, 'ACCOUNT_CHANGED', 'Your account changed. Please sign in again and retry.');
+      await tx.session.deleteMany({ where: { userId } });
+      await tx.authToken.updateMany({ where: { userId, purpose: 'PASSWORD_RESET', usedAt: null }, data: { usedAt: new Date() } });
+      await audit(tx, { actorId: userId, action: 'account.password_changed', targetType: 'user', targetId: userId });
+      const forgot = `${process.env.WEB_ORIGIN ?? 'http://localhost:5173'}/forgot-password`;
+      await sendEmail(email, 'Your password was changed', `If this was not you, reset your password now: ${forgot}`, tx);
+    });
+    // This device gets a fresh session. Every other one has been signed out.
+    await startSession(res, userId, next);
+    res.json({ data: { message: 'Your password has been changed.' } });
   });
 
   // Records the request only. Deleting or anonymising data waits for the retention policy (doc 20, ADR-006).

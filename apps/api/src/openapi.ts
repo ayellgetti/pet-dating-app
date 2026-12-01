@@ -2,6 +2,7 @@ import {
   breedingIntentSchema,
   createPetSchema,
   createReportSchema,
+  changePasswordSchema,
   deletionRequestSchema,
   discoverySearchSchema,
   emailOnlySchema,
@@ -62,6 +63,7 @@ const OPERATIONS: Record<string, Operation> = {
   'patch /me': { summary: 'Change your profile and settings', access: 'verified owner', body: updateMeSchema },
   'post /me/avatar': { summary: 'Upload a profile photo for review', access: 'verified owner', upload: true, success: 201 },
   'get /me/blocks': { summary: 'Owners you have blocked', access: 'signed in', query: pageQuerySchema },
+  'post /me/password': { summary: 'Change your password and sign other devices out', access: 'signed in', body: changePasswordSchema },
   'post /me/deletion-request': { summary: 'Ask for your account to be deleted', access: 'signed in', body: deletionRequestSchema },
   'get /owners/{id}/public': { summary: "Another owner's public profile", access: 'active owner' },
   'post /owners/{id}/block': { summary: 'Block an owner', access: 'signed in', success: 204 },
@@ -106,6 +108,7 @@ const OPERATIONS: Record<string, Operation> = {
 
   'post /reports': { summary: 'Report an owner, a pet or the platform', access: 'signed in', body: createReportSchema, success: 201 },
 
+  'get /admin/notifications': { summary: 'What is waiting for staff', access: 'moderator' },
   'get /admin/reports': { summary: 'Report queue', access: 'moderator', query: reportQuerySchema },
   'get /admin/reports/{id}': { summary: 'Open a case (audited)', access: 'moderator' },
   'post /admin/reports/{id}/status': { summary: 'Move a case to its next status', access: 'moderator', body: reportStatusSchema },

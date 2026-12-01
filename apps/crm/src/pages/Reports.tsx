@@ -109,6 +109,7 @@ function StatusForm({ report, reload }: { report: Report; reload: () => unknown 
     send: (input) => api(`/admin/reports/${report.id}/status`, input),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['reports'] });
+      void client.invalidateQueries({ queryKey: ['notifications'] });
       reload();
     },
   });

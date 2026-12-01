@@ -16,6 +16,7 @@ import { audit } from '../audit/audit';
 import { requireAuth } from '../auth/session';
 import { sendStoredImage } from '../media/storage';
 import { cancelMeetupsOf } from '../meetups/close';
+import { staffNotifications } from './notifications';
 import { overview } from './overview';
 
 /** Roles are read from the database on every request. Nothing the client sends can add one. */
@@ -48,6 +49,19 @@ export function createAdminRouter() {
   const router = Router();
   const moderator = [requireAuth, requireRole('MODERATOR', 'ADMIN')] as const;
   const admin = [requireAuth, requireRole('ADMIN')] as const;
+
+  // New reports, photos waiting and, for an administrator, deletion requests. Ids and kinds only, so not audited.
+  router.get('/admin/notifications', ...moderator, async (req, res) => {
+    const staffId = req.user!.id;
+    const isAdmin = await prisma.roleAssignment.findFirst({ where: { userId: staffId, role: 'ADMIN' } });
+    res.json({
+      data: await staffNotifications({
+        reports: { ...reportsFor(staffId), status: 'NEW' },
+        photos: { ...mediaFor(staffId), moderationStatus: 'PENDING' },
+        deletionRequests: isAdmin ? awaitingDeletion : undefined,
+      }),
+    });
+  });
 
   // Oldest first. Without a status filter, everything not yet closed.
   router.get('/admin/reports', ...moderator, async (req, res) => {
