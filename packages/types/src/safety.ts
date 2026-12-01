@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import { clearableText, requiredText } from './fields';
+
+export const REPORT_CATEGORIES = [
+  'HARASSMENT',
+  'SCAM_OR_IMPERSONATION',
+  'INAPPROPRIATE_CONTENT',
+  'ANIMAL_ABUSE_OR_NEGLECT',
+  'UNLAWFUL_BREEDING_OR_TRAFFICKING',
+  'UNSAFE_MEETUP',
+  'UNDERAGE_ACCOUNT',
+  'SPAM_OR_SOLICITATION',
+  'PRIVACY_VIOLATION',
+  'OTHER',
+] as const;
+
+export const REPORT_STATUSES = ['NEW', 'TRIAGED', 'UNDER_REVIEW', 'ACTIONED', 'NO_VIOLATION', 'ESCALATED', 'CLOSED'] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+
+/** The case lifecycle from docs/14. A status may only move along these arrows. */
+export const REPORT_TRANSITIONS: Record<ReportStatus, readonly ReportStatus[]> = {
+  NEW: ['TRIAGED'],
+  TRIAGED: ['UNDER_REVIEW'],
+  UNDER_REVIEW: ['ACTIONED', 'NO_VIOLATION', 'ESCALATED'],
+  ACTIONED: ['CLOSED'],
+  NO_VIOLATION: ['CLOSED'],
+  ESCALATED: ['CLOSED'],
+  CLOSED: [],
+};
+
+/** A report about an owner, about a pet, or about the platform (neither). */
+export const createReportSchema = z
+  .strictObject({
+    category: z.enum(REPORT_CATEGORIES),
+    targetOwnerId: z.uuid().optional(),
+    targetPetId: z.uuid().optional(),
+    details: clearableText(2000),
+  })
+  .refine((v) => !(v.targetOwnerId && v.targetPetId), 'Report one owner or one pet at a time.');
+
+export const pageQuerySchema = z.strictObject({ cursor: z.uuid().optional() });
+export const reportQuerySchema = z.strictObject({ cursor: z.uuid().optional(), status: z.enum(REPORT_STATUSES).optional() });
+
+export const reportStatusSchema = z.strictObject({
+  status: z.enum(REPORT_STATUSES),
+  reason: requiredText(1000),
+  evidenceRef: clearableText(200),
+});
+
+export const mediaDecisionSchema = z
+  .strictObject({ decision: z.enum(['APPROVED', 'REJECTED']), reason: clearableText(500) })
+  .refine((v) => v.decision === 'APPROVED' || !!v.reason, { message: 'Say why it was rejected.', path: ['reason'] });

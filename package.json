@@ -1,0 +1,19 @@
+{
+  "name": "pet-dating-app",
+  "private": true,
+  "packageManager": "pnpm@11.9.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "turbo run dev",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "pnpm --filter @pet/api exec prisma migrate dev"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,100 @@
+import { MAX_PHOTOS_PER_PET } from '@pet/types';
+import express, { Router } from 'express';
+import { randomUUID } from 'node:crypto';
+import { prisma } from '../../db';
+import type { Prisma } from '../../generated/prisma/client';
+import { HttpError, notFound, rateLimit, uuidParam } from '../../lib/http';
+import { requireAuth, requireEditable } from '../auth/session';
+import { approvedAvatarId, findShownProfile } from './avatar';
+import { removeFile, saveFile, sendStoredImage, toSafeJpeg } from './storage';
+
+const imageBody = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' });
+
+/** Processes and stores an upload. `claim` runs in the transaction that records it and may refuse. */
+async function storeUpload(
+  body: unknown,
+  record: { ownerId: string; petId?: string; kind: 'AVATAR' | 'PET_PHOTO' },
+  claim: (tx: Prisma.TransactionClient) => Promise<void>,
+) {
+  const { data, info } = await toSafeJpeg(body);
+  const id = randomUUID();
+  await saveFile(id, data);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await claim(tx);
+      return tx.media.create({
+        data: { id, ...record, width: info.width, height: info.height, sizeBytes: data.length },
+        select: { id: true, moderationStatus: true, width: true, height: true },
+      });
+    });
+  } catch (error) {
+    await removeFile(id);
+    throw error;
+  }
+}
+
+export function createMediaRouter() {
+  const router = Router();
+  const uploadLimit = rateLimit(30, 60_000);
+  // Sign-in is checked before the body is read, so strangers cannot make the server buffer files.
+  const upload = [uploadLimit, requireAuth, requireEditable, imageBody] as const;
+
+  router.post('/pets/:petId/media', ...upload, async (req, res) => {
+    const ownerId = req.user!.id;
+    const petId = uuidParam(req.params.petId);
+    const ownPet = { id: petId, ownerId, deletedAt: null };
+    // Checked before the image work, and again under a lock below.
+    if (!(await prisma.pet.findFirst({ where: ownPet, select: { id: true } }))) throw notFound();
+    const media = await storeUpload(req.body, { ownerId, petId, kind: 'PET_PHOTO' }, async (tx) => {
+      // The row lock makes simultaneous uploads take turns, so the cap holds.
+      await tx.$queryRaw`SELECT 1 FROM pets WHERE id = ${petId}::uuid FOR UPDATE`;
+      if (!(await tx.pet.findFirst({ where: ownPet, select: { id: true } }))) throw notFound();
+      if ((await tx.media.count({ where: { petId } })) >= MAX_PHOTOS_PER_PET) {
+        throw new HttpError(409, 'PHOTO_LIMIT', `A pet can have up to ${MAX_PHOTOS_PER_PET} photos. Delete one first.`);
+      }
+    });
+    res.status(201).json({ data: media });
+  });
+
+  router.post('/me/avatar', ...upload, async (req, res) => {
+    const ownerId = req.user!.id;
+    let replaced: string[] = [];
+    const media = await storeUpload(req.body, { ownerId, kind: 'AVATAR' }, async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${ownerId}::uuid FOR UPDATE`;
+      // Only one avatar waits for review at a time. The approved one stays until a newer one is approved.
+      const waiting = { ownerId, kind: 'AVATAR', moderationStatus: 'PENDING' } as const;
+      replaced = (await tx.media.findMany({ where: waiting, select: { id: true } })).map((m) => m.id);
+      await tx.media.deleteMany({ where: waiting });
+    });
+    await Promise.all(replaced.map(removeFile));
+    res.status(201).json({ data: media });
+  });
+
+  // Owners read their own files in any review state. Other people only get a currently public avatar.
+  // Pet photos stay owner-only until a public pet profile exists.
+  router.get('/media/:id', requireAuth, async (req, res) => {
+    const media = await prisma.media.findUnique({
+      where: { id: uuidParam(req.params.id) },
+      select: { id: true, ownerId: true, kind: true, pet: { select: { deletedAt: true } } },
+    });
+    if (!media || media.pet?.deletedAt) throw notFound();
+    const allowed =
+      media.ownerId === req.user!.id ||
+      (media.kind === 'AVATAR' &&
+        req.user!.status === 'ACTIVE' &&
+        (await approvedAvatarId(media.ownerId)) === media.id &&
+        !!(await findShownProfile(media.ownerId, req.user!.id)));
+    if (!allowed) throw notFound();
+    await sendStoredImage(res, media.id);
+  });
+
+  router.delete('/media/:id', requireAuth, requireEditable, async (req, res) => {
+    const id = uuidParam(req.params.id);
+    const { count } = await prisma.media.deleteMany({ where: { id, ownerId: req.user!.id } });
+    if (!count) throw notFound();
+    await removeFile(id);
+    res.status(204).end();
+  });
+
+  return router;
+}

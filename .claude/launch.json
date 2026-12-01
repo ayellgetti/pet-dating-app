@@ -1,0 +1,10 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "api", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@pet/api", "dev"], "port": 4000 },
+    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@pet/web", "dev"], "port": 5173 },
+    { "name": "crm", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@pet/crm", "dev"], "port": 5174 },
+    { "name": "website", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@pet/website", "dev"], "port": 5175 },
+    { "name": "web-build", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@pet/web", "preview"], "port": 5173 }
+  ]
+}

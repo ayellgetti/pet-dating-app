@@ -1,0 +1,47 @@
+# Changelog
+
+All notable project changes should be recorded here.
+
+## [Unreleased]
+
+### Added
+- Initial product documentation baseline.
+- Product decisions: domestic pets, separate breeding and social/playdate intents, India-first market, web + PWA, free + ads + premium.
+- Master Lovable project instructions.
+- Implementation assessment, architecture decisions, and phase execution plan (`docs/19` through `docs/21`).
+- 2026-12-01: Phase 1 slice 1. pnpm and Turborepo workspace, Docker Compose, Express API with adult-only registration, consent records, email verification (local outbox), cookie sessions, password reset, rate limits, and API tests.
+- 2026-12-01: Database migration `phase1_auth` (users, owner profiles, consents, sessions, auth tokens, email outbox).
+- 2026-12-01: Phase 1 slice 2. Owner profile editing, opt-in public display and location, notification and marketing preferences with consent records, public profile view, and account deletion requests. `GET /api/me` now also returns profile settings and a public preview.
+- 2026-12-01: Database migration `phase1_owner_profile` (profile and preference columns, `consents.granted`, three consent types, `users.deletion_requested_at`).
+- 2026-12-01: Phase 1 slice 3. Multiple pet profiles with species-aware fields, pause, hide and soft delete, separate social and breeding intents, and avatar and pet photo uploads with metadata stripping and pending moderation. New dependency: `sharp`.
+- 2026-12-01: Database migration `phase1_pets_media` (`pets`, `pet_intents`, `media`, and a check that breeding is never discoverable).
+- 2026-12-01: Phase 1 slice 4. Block and report APIs, staff roles granted by a server command, report queue and media review for moderators and administrators, and an audit log. `GET /api/me` now returns `roles`.
+- 2026-12-01: Database migration `phase1_safety_staff` (`role_assignments`, `blocks`, `reports`, `report_actions`, `audit_logs`).
+- 2026-12-01: Phase 1 slice 5a. Shared UI package and the owner web app (installable PWA) with sign-up, sign-in, email verification, password reset, sign-out, draft legal pages, component tests and lint.
+- 2026-12-01: Phase 1 slice 5b. Owner screens for the profile and avatar, privacy and notification settings, pets and photos, separate social and breeding intents, owner public profiles, blocking, reporting, and account deletion requests.
+- 2026-12-01: Phase 1 slice 5c. Moderator app (installable PWA) with staff sign-in, report queue and case handling, photo review, and an audit log for administrators. Shared client code moved to `packages/client`.
+- 2026-12-01: Phase 1 slice 5d. Marketing site (installable PWA) with safety and draft legal pages, and an OpenAPI document with Swagger UI, off unless in development or enabled. New dependency: `swagger-ui-express`.
+
+### Changed
+- Approved the technical stack in `/docs/08-TECHNICAL-ARCHITECTURE.md`: Node.js 20, pnpm workspaces, Turborepo, React 18 installable PWAs (`vite-plugin-pwa`, shell cache only) for `apps/web`, `apps/crm`, and `apps/website`, Express, Prisma, PostgreSQL, Redis, and optional OpenAI. Supabase is no longer the proposed backend.
+- Recorded Phase 1 authorization as Express session checks. PostgreSQL row-level security is not enabled in this phase.
+
+### Fixed
+- 2026-12-01: Breaking API change: `POST /api/auth/verify-email` now requires `password` as well as `token`.
+- 2026-12-01: Password reset now verifies the email, activates a pending account, and retires older reset links.
+- 2026-12-01: Fixed a sign-in during a password reset keeping its session, and the auth rate limit being bypassed by changing the spelling of the path.
+- 2026-12-01: Sign-up now writes the account, verification token and email in one transaction.
+- 2026-12-01: A damaged session cookie, a name with a zero character, and an unreadable request body now return a 4xx error instead of 500. Oversized bodies return 413.
+- 2026-12-01: The API now exits with an error when its port is already in use.
+- 2026-12-01: The dev outbox and non-Secure session cookies now require `NODE_ENV=development`. An unset `NODE_ENV` is treated as a live server.
+- 2026-12-01: API tests refuse to run against a database whose name does not end in `_test`, and test files run one at a time.
+- 2026-12-01: Raised the password hashing cost (scrypt `p` from 1 to 5). Existing passwords still work.
+- 2026-12-01: Emails with surrounding spaces are now accepted and trimmed.
+- 2026-12-01: Removed changelog and phase-status claims that Phase 1 code existed. The repository contained documentation only.
+
+## Changelog rules
+
+- Add dated entries under the relevant release or `Unreleased`.
+- Describe user-visible changes and material technical changes.
+- Mention database migrations and breaking changes.
+- Do not include secrets, personal data or private incident details.

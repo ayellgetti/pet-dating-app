@@ -1,0 +1,19 @@
+{
+  "name": "@pet/ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./tokens.css": "./src/tokens.css",
+    "./tailwind-preset": "./tailwind-preset.js"
+  },
+  "scripts": { "typecheck": "tsc -p ." },
+  "peerDependencies": { "react": "^18.3.1" },
+  "devDependencies": {
+    "@pet/config": "workspace:*",
+    "@types/react": "^18.3.0",
+    "react": "^18.3.1",
+    "typescript": "^5.9.3"
+  }
+}
