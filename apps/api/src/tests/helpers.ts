@@ -13,6 +13,8 @@ if (!new URL(process.env.DATABASE_URL!).pathname.endsWith('_test')) {
   throw new Error('Refusing to run: DATABASE_URL must name a database ending in "_test".');
 }
 process.env.ENABLE_DEV_OUTBOX = 'true';
+// Tests never reach a real mail server. Empty, not deleted, so a spawned server does not reload it from .env.
+process.env.SMTP_HOST = '';
 // Uploads from tests go to a throwaway folder, never the developer's uploads.
 export const uploadDir = mkdtempSync(join(tmpdir(), 'pet-uploads-test-'));
 process.env.UPLOAD_DIR = uploadDir;

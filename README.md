@@ -41,11 +41,23 @@ pnpm db:migrate
 pnpm dev
 ```
 
-The owner web app runs at `http://localhost:5173`, the moderator app at `http://localhost:5174`, the marketing site at `http://localhost:5175`, and the API at `http://localhost:4000/api` with its documentation at `http://localhost:4000/api/docs`. `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` check the workspace. Email is not delivered: read messages at `GET /api/dev/outbox`, which exists only when `NODE_ENV=development` (set by `pnpm dev`) and `ENABLE_DEV_OUTBOX=true`. Session cookies are `Secure` in every other environment. Uploads are stored in `uploads/`. To give a verified account a staff role (`MODERATOR`, `SUPPORT`, or `ADMIN`):
+The owner web app runs at `http://localhost:5173`, the moderator app at `http://localhost:5174`, the marketing site at `http://localhost:5175`, and the API at `http://localhost:4000/api` with its documentation at `http://localhost:4000/api/docs`. `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` check the workspace. Unless an SMTP server is configured (below), email is not delivered: read messages at `GET /api/dev/outbox`, which exists only when `NODE_ENV=development` (set by `pnpm dev`) and `ENABLE_DEV_OUTBOX=true`. Session cookies are `Secure` in every other environment. Uploads are stored in `uploads/`. To give a verified account a staff role (`MODERATOR`, `SUPPORT`, or `ADMIN`):
 
 ```bash
 pnpm --filter @pet/api role grant someone@example.com MODERATOR
 ```
+
+To send real email, put your provider's SMTP details in `.env` and restart the API:
+
+```bash
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=your-smtp-username
+SMTP_PASSWORD='your-smtp-password'
+SMTP_FROM="PET Dating App <no-reply@example.com>"
+```
+
+Port 465 connects encrypted, and other ports must switch to encryption before anything is sent. Keep the quotes around `SMTP_FROM`. Emailed links start with `WEB_ORIGIN`. The API prints at startup whether it will send. Messages are sent a few seconds after they are saved, retried for about three hours, and capped at five an hour for each address. Their text is erased once sent, so the development outbox shows it empty. Only messages created while SMTP is configured are sent.
 
 Owners choose their location from a list you load. Only rows marked `approve = yes` are imported:
 

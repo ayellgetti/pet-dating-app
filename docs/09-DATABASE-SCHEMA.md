@@ -190,6 +190,6 @@ All schema changes must be versioned migrations, reviewed, tested in non-product
 
 ## 8. Phase 1 schema
 
-The implemented model is `apps/api/prisma/schema.prisma`, migrated in `apps/api/prisma/migrations`. It currently covers users (including `deletion_requested_at`), owner profiles (name, bio, country, region, city or area, language, visibility and notification settings), consents (including withdrawals), sessions, auth tokens, the local email outbox, pets, pet intents, and media (owner avatars and pet photos in one `media` table; the file name is derived from the id), role assignments, blocks, reports, report actions, and audit logs.
+The implemented model is `apps/api/prisma/schema.prisma`, migrated in `apps/api/prisma/migrations`. `email_outbox` also holds when to send, the number of tries, and when it was sent (ADR-023). It currently covers users (including `deletion_requested_at`), owner profiles (name, bio, country, region, city or area, language, visibility and notification settings), consents (including withdrawals), sessions, auth tokens, the local email outbox, pets, pet intents, and media (owner avatars and pet photos in one `media` table; the file name is derived from the id), role assignments, blocks, reports, report actions, and audit logs.
 
 Not part of Phase 1: pet preferences, likes, matches, conversations, messages, meetups, breeding review evidence, notifications, plans, subscriptions, and ad events. Row-level security is not enabled. Authorization is described in `/docs/20-ARCHITECTURE-DECISIONS.md`.
