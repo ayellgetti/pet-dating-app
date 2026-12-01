@@ -76,9 +76,16 @@ All Phase 2 slices are built, with automated tests and a partial browser pass. P
 
 ## Phase 3 — Meetups and trust
 
-Status: not started.
+Status: in progress since 2026-12-01.
 
 Consent-based public-area meetups, safety checklist, reschedule, cancel, and feedback. No home address and no live location.
+
+| Slice | State |
+|---|---|
+| 3.1 Meetup API: propose, accept, decline, reschedule, cancel, safety checklist, private feedback | Done 2026-12-01 |
+| 3.2 Owner web screens for meetups | Not started |
+
+Doc 18 also lists owner verification enhancements. They are not in this plan: they need a verification method and legal review first.
 
 ## Phase 4 — Breeding
 

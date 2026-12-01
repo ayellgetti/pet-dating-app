@@ -216,6 +216,19 @@ Added 2026-12-01.
 - A card states only that the owner's email is verified.
 - Only the newest page of notifications is checked for the new-match mark.
 
+## ADR-020 Meetups
+
+Added 2026-12-01.
+
+- A meetup belongs to a social match. One upcoming plan per match, up to 90 days ahead.
+- The place is a locality from the list plus a kind of public venue. There is no free-text place, address, or live location. Owners can agree the exact spot in chat.
+- Confirmation needs both owners: one proposes, the other accepts, and each acknowledges the safety checklist, whose wording is a draft. A new time or place is a new proposal. Answers name the version they saw.
+- Stored statuses are `PROPOSED`, `CONFIRMED`, `DECLINED`, and `CANCELLED`. "Completed" and "no-show" in doc 05 are not statuses: each owner's private feedback records what happened. Every transition is kept with its time and terms.
+- Either owner can cancel an upcoming plan from any signed-in account.
+- Block, report, and unmatch cancel upcoming plans at once. Suspension or a hidden pet cancels them when the other owner next reads or answers plans. Cancellation is permanent. Both owners still see that the plan is off, with nothing about the other side.
+- Feedback (met, other did not show, did not happen, and whether it felt safe) is private to its author. Safety concerns go through a report (`UNSAFE_MEETUP`). Staff have no meetup or feedback view yet.
+- No meetup notifications or reminders yet. `notifyMeetups` is stored but nothing uses it.
+
 ## ADR-004 Pets, media, and intents
 
 Initial species values are domestic and configurable in `packages/types`: dog, cat, bird, rabbit, fish, small mammal, and reptile. They are not a claim that every species is legally appropriate in every Indian state.

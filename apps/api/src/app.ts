@@ -5,6 +5,7 @@ import { createAdminRouter } from './features/admin/routes';
 import { createAuthRouter } from './features/auth/routes';
 import { devOutboxRouter } from './features/email/outbox';
 import { createDiscoveryRouter } from './features/discovery/routes';
+import { createMeetupsRouter } from './features/meetups/routes';
 import { createMatchingRouter } from './features/matching/routes';
 import { createLocalitiesRouter } from './features/localities/routes';
 import { createMediaRouter } from './features/media/routes';
@@ -32,6 +33,7 @@ export function createApp() {
   api.use(createLocalitiesRouter());
   api.use(createDiscoveryRouter());
   api.use(createMatchingRouter());
+  api.use(createMeetupsRouter());
   api.use(createSafetyRouter());
   api.use(createAdminRouter());
   // Off unless both are set, so a server with a missing setting stays closed.

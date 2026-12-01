@@ -64,6 +64,8 @@ Added 2026-12-01 (ADR-018): `POST /matches/:matchId/unmatch`, and `GET` and `POS
 - `PATCH /meetups/:id/respond`
 - `PATCH /meetups/:id/cancel`
 
+Implemented 2026-12-01 (ADR-020), with `GET /meetups` (optional `matchId`), `PATCH /meetups/:id/reschedule`, and `POST /meetups/:id/feedback`. A proposal takes `startsAt`, `localityId`, `placeType`, and `acknowledgeSafety: true`. Respond takes `version`, `accept`, and the acknowledgement when accepting. `409 MEETUP_EXISTS` and `409 MEETUP_CHANGED` apply.
+
 ### Safety
 - `POST /owners/:id/block`
 - `DELETE /owners/:id/block`

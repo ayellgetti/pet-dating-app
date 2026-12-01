@@ -4,6 +4,7 @@ import { clearableText, pastDate, requiredText } from './fields';
 export * from './discovery';
 export * from './legal';
 export * from './localities';
+export * from './meetups';
 export * from './pets';
 export * from './safety';
 
