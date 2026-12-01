@@ -47,6 +47,8 @@ The owner web app runs at `http://localhost:5173`, the moderator app at `http://
 pnpm --filter @pet/api role grant someone@example.com MODERATOR
 ```
 
+To skip email verification while working locally, set `AUTO_VERIFY_EMAIL=true` in `.env` and restart the API: new accounts can log in at once and no verification email is made. It applies to sign-ups from then on. Accounts already waiting can be verified by resetting their password. The API refuses to start with it outside development, because nobody would have proved they own their address.
+
 To send real email, put your provider's SMTP details in `.env` and restart the API:
 
 ```bash

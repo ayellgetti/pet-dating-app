@@ -91,6 +91,15 @@ test('a valid sign-up sends exactly what the API expects', async () => {
   ]);
 });
 
+test('when the server verified the account at once, it says to log in, not to check email', async () => {
+  const { user } = open('/register', { '/api/auth/register': { status: 202, body: { data: { message: 'ready', verified: true } } } });
+  await fillRegistration(user, '1990-05-01');
+  await user.click(screen.getByRole('button', { name: 'Create account' }));
+  expect(await screen.findByRole('heading', { name: 'You can log in' })).toBeTruthy();
+  expect(screen.queryByText(/we have sent an email/i)).toBeNull();
+  expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/login');
+});
+
 test('a server error is announced and what was typed is kept', async () => {
   const { user } = open('/login', {
     '/api/auth/login': { status: 401, body: { error: { code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' } } },

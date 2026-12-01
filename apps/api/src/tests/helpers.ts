@@ -15,6 +15,8 @@ if (!new URL(process.env.DATABASE_URL!).pathname.endsWith('_test')) {
 process.env.ENABLE_DEV_OUTBOX = 'true';
 // Tests never reach a real mail server. Empty, not deleted, so a spawned server does not reload it from .env.
 process.env.SMTP_HOST = '';
+// Tests verify by email unless one switches this on, whatever the developer's .env says.
+process.env.AUTO_VERIFY_EMAIL = '';
 // Uploads from tests go to a throwaway folder, never the developer's uploads.
 export const uploadDir = mkdtempSync(join(tmpdir(), 'pet-uploads-test-'));
 process.env.UPLOAD_DIR = uploadDir;
