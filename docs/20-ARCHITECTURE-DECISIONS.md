@@ -292,14 +292,14 @@ Added 2026-12-01.
 
 ## ADR-026 Administrator dashboard
 
-Added 2026-12-01.
+Added 2026-12-01, reworked 2026-12-02.
 
-- `GET /api/admin/overview?period=daily|weekly|monthly` is for administrators. It returns counts only: owners, pets, matches, and messages (total, last 7 days, the 7 before), new owners and matches over 30 days, 12 weeks, or 12 months, pets by species, owners by city, and what waits for that member of staff.
-- Dates are grouped in UTC. Weeks start on Monday. Deleted pets are not counted. Account counts include staff and accounts not yet verified.
-- The waiting numbers use the same filters as the queues, so staff do not see their own cases counted.
-- No name, address, or message text is returned, so a look is not audited.
-- Computed when asked. Nothing is cached or stored, which will need an index or a daily summary if the tables grow large.
-- The chart is drawn in the app. No chart library was added.
+- `GET /api/admin/overview?range=7d|30d|90d|52w` (30 days unless asked) is for administrators. It returns counts only.
+- A range is whole days ending with today, in UTC. Each measure (new owners, new pets, new matches, messages sent) comes as a count for every day, or every seven days for 52 weeks, for the range and for the same length before it, plus an all-time total. The app adds the points up, so a card and its chart always agree. Deleted pets are not counted. Owner counts include staff and unverified accounts.
+- The funnel counts owners (staff left out) who signed up, verified their email, chose a place, added a pet, offered a pet for social discovery, got a match, and sent a message, each step counting only those who reached the one before.
+- Safety figures: reports filed in the range against the range before, cases closed (report actions that moved to `CLOSED`), photos approved and rejected (from the audit log), reports by category, and what waits now with the age of the oldest new report and oldest photo. What waits uses the same filters as the queues, so staff do not see their own cases counted.
+- Also pets by species and owners by city. No name, address, or message text is returned, so a look is not audited.
+- Computed when asked, which scans the messages table. An index or a daily summary is the answer when it grows. The chart is drawn in the app; no chart library was added.
 
 ## ADR-027 Changing a password, and staff notifications
 

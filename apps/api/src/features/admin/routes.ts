@@ -206,10 +206,10 @@ export function createAdminRouter() {
 
   // Counts only, so a look is not audited.
   router.get('/admin/overview', ...admin, async (req, res) => {
-    const { period } = parse(overviewQuerySchema, req.query);
+    const { range } = parse(overviewQuerySchema, req.query);
     const staffId = req.user!.id;
     res.json({
-      data: await overview(period, {
+      data: await overview(range, {
         reports: { ...reportsFor(staffId), status: { not: 'CLOSED' } },
         photos: { ...mediaFor(staffId), moderationStatus: 'PENDING' },
         deletionRequests: awaitingDeletion,

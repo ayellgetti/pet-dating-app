@@ -376,47 +376,75 @@ test('administrators read the audit log, including server commands', async () =>
 });
 
 describe('dashboard', () => {
-  const count = (total: number, last7: number, previous7: number) => ({ total, last7, previous7 });
-  const overview = {
-    totals: { owners: count(40, 6, 4), pets: count(35, 3, 6), matches: count(9, 2, 0), messages: count(120, 0, 0) },
-    series: [
-      { start: '2026-11-30', owners: 2, matches: 0 },
-      { start: '2026-12-01', owners: 4, matches: 1 },
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
+  const overview = (range: string, owners: [number[], number[]]) => ({
+    range,
+    step: 1,
+    starts: ['2026-11-30', '2026-12-01'],
+    metrics: {
+      owners: { total: 40, now: owners[0], before: owners[1] },
+      pets: { total: 35, now: [1, 2], before: [3, 3] },
+      matches: { total: 9, now: [2, 0], before: [0, 0] },
+      messages: { total: 120, now: [0, 0], before: [0, 0] },
+    },
+    funnel: [
+      { key: 'signedUp', label: 'Signed up', count: 40 },
+      { key: 'verified', label: 'Verified their email', count: 30 },
+      { key: 'pet', label: 'Added a pet', count: 10 },
     ],
     species: [{ species: 'DOG', count: 30 }, { species: 'CAT', count: 5 }],
     cities: [{ city: 'Mumbai', count: 25 }],
-    waiting: { reports: 3, photos: 1, deletionRequests: 0 },
-  };
+    safety: {
+      reports: { now: 5, before: 4 },
+      casesClosed: 2,
+      photosApproved: 7,
+      photosRejected: 1,
+      categories: [{ category: 'HARASSMENT', count: 3 }, { category: 'OTHER', count: 2 }],
+    },
+    waiting: { reports: 3, photos: 1, deletionRequests: 0, oldestNewReport: ago(2), oldestPhoto: ago(1) },
+  });
   const routes = {
     '/api/me': staff(['ADMIN']),
-    '/api/admin/overview?period=daily': ok(overview),
-    '/api/admin/overview?period=weekly': ok({ ...overview, series: [{ start: '2026-11-30', owners: 6, matches: 1 }] }),
+    '/api/admin/overview?range=30d': ok(overview('30d', [[2, 4], [1, 1]])),
+    '/api/admin/overview?range=7d': ok(overview('7d', [[1, 0], [0, 0]])),
   };
-  const card = (name: string) => screen.getByRole('group', { name }).textContent;
+  const measure = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
-  test('is where an administrator starts, with each count compared with the week before', async () => {
+  test('is where an administrator starts, comparing each measure with the same length of time before', async () => {
     open('/', routes);
-    await screen.findByRole('group', { name: 'New owners' });
+    await screen.findByRole('button', { name: /^New owners/ });
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy();
-    expect(card('New owners')).toContain('6');
-    expect(card('New owners')).toContain('Up 50%');
-    expect(card('New owners')).toContain('40 in total');
-    expect(card('New pets')).toContain('Down 50%');
+    expect(measure('New owners').textContent).toContain('6');
+    expect(measure('New owners').textContent).toContain('Up 200%');
+    expect(measure('New owners').textContent).toContain('40 in total');
+    expect(measure('New pets').textContent).toContain('Down 50%');
     // No percentage can be worked out from nothing.
-    expect(card('New matches')).toContain('None the week before');
-    expect(card('Messages sent')).toContain('Same as the week before');
+    expect(measure('New matches').textContent).toContain('None before');
+    expect(measure('Messages sent').textContent).toContain('Same as before');
   });
 
-  test('the chart has a legend and the same numbers as a table, by day, week or month', async () => {
+  test('the range changes every number, and the chosen one is marked', async () => {
     const { calls, user } = open('/dashboard', routes);
-    const chart = within(await screen.findByRole('region', { name: 'Activity' }));
-    expect(chart.getByRole('list', { name: 'Legend' }).textContent).toContain('New owners');
+    await screen.findByRole('button', { name: /^New owners/ });
+    expect(screen.getByRole('button', { name: 'Last 30 days' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Last 7 days' }));
+    await waitFor(() => expect(measure('New owners').textContent).toContain('1'));
+    expect(measure('New owners').textContent).toContain('None before');
+    expect(screen.getByRole('button', { name: 'Last 7 days' }).getAttribute('aria-pressed')).toBe('true');
+    expect(calls.some((c) => c.url === '/api/admin/overview?range=7d')).toBe(true);
+  });
+
+  test('a measure is drawn against the period before, and another can be chosen', async () => {
+    const { user } = open('/dashboard', routes);
+    const chart = within(await screen.findByRole('region', { name: 'New owners over time' }));
+    expect(measure('New owners').getAttribute('aria-pressed')).toBe('true');
+    expect(chart.getByRole('list', { name: 'Legend' }).textContent).toMatch(/This period.*Period before/);
     const rows = () => chart.getAllByRole('row').slice(1).map((row) => row.textContent);
-    expect(rows()).toEqual(['30 Nov20', '1 Dec41']);
-    expect(chart.getByRole('button', { name: 'Daily' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(chart.getByRole('button', { name: 'Weekly' }));
-    await waitFor(() => expect(rows()).toEqual(['30 Nov61']));
-    expect(calls.some((c) => c.url === '/api/admin/overview?period=weekly')).toBe(true);
+    expect(rows()).toEqual(['30 Nov21', '1 Dec41']);
+    await user.click(measure('New matches'));
+    const matches = within(screen.getByRole('region', { name: 'New matches over time' }));
+    expect(matches.getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['30 Nov20', '1 Dec00']);
+    expect(measure('New owners').getAttribute('aria-pressed')).toBe('false');
   });
 
   test('arrow keys read the chart point by point', async () => {
@@ -424,18 +452,37 @@ describe('dashboard', () => {
     const plot = await screen.findByRole('group', { name: /Use the arrow keys/ });
     fireEvent.focus(plot);
     const readout = () => screen.getByRole('status').textContent;
-    expect(readout()).toBe('1 Dec: 4 new owners, 1 new match');
+    expect(readout()).toBe('1 Dec: 4 new owners, 1 in the period before');
     fireEvent.keyDown(plot, { key: 'ArrowLeft' });
-    expect(readout()).toBe('30 Nov: 2 new owners, 0 new matches');
+    expect(readout()).toBe('30 Nov: 2 new owners, 1 in the period before');
   });
 
-  test('shows what waits for staff, and who is on the app', async () => {
+  test('shows how far owners get, as a share of those who signed up', async () => {
     open('/dashboard', routes);
-    const waiting = within(await screen.findByRole('region', { name: 'Waiting for staff' }));
-    expect(waiting.getByRole('link', { name: /Open reports/ }).getAttribute('href')).toBe('/reports');
-    expect(waiting.getByRole('link', { name: /Open reports/ }).textContent).toContain('3');
-    expect(screen.getByRole('region', { name: 'Pets by kind' }).textContent).toContain('Dog30');
-    expect(screen.getByRole('region', { name: 'Owners by city' }).textContent).toContain('Mumbai25');
+    const funnel = within(await screen.findByRole('region', { name: 'Where owners get to' }));
+    const rows = funnel.getAllByRole('listitem').map((row) => row.textContent);
+    expect(rows).toEqual(['Signed up40100%', 'Verified their email3075%', 'Added a pet1025%']);
+  });
+
+  test('shows what waits, for how long, and what staff did', async () => {
+    open('/dashboard', routes);
+    const safety = within(await screen.findByRole('region', { name: 'Safety and moderation' }));
+    expect(safety.getByRole('link', { name: /Open reports/ }).getAttribute('href')).toBe('/reports');
+    expect(safety.getByRole('link', { name: /Open reports/ }).textContent).toContain('3');
+    expect(safety.getByText('Oldest new report has waited 2 days.')).toBeTruthy();
+    expect(safety.getByText('Oldest photo has waited 1 day.')).toBeTruthy();
+    expect(safety.getByText('Photos approved').nextSibling?.textContent).toBe('7');
+    expect(safety.getByText('Cases closed').nextSibling?.textContent).toBe('2');
+    expect(safety.getByText(/Reports filed/).parentElement?.textContent).toContain('Up 25%');
+    expect(safety.getByText('Harassment').nextSibling?.textContent).toBe('3');
+  });
+
+  test('says so when there is nothing to show', async () => {
+    const quiet = { ...overview('30d', [[0, 0], [0, 0]]), species: [], cities: [], funnel: [{ key: 'signedUp', label: 'Signed up', count: 0 }], safety: { reports: { now: 0, before: 0 }, casesClosed: 0, photosApproved: 0, photosRejected: 0, categories: [] }, waiting: { reports: 0, photos: 0, deletionRequests: 0, oldestNewReport: null, oldestPhoto: null } };
+    open('/dashboard', { ...routes, '/api/admin/overview?range=30d': ok(quiet) });
+    expect(await screen.findByText('Nothing is waiting.')).toBeTruthy();
+    expect(screen.getByText('No pets yet.')).toBeTruthy();
+    expect(screen.getByText('No reports in this period.')).toBeTruthy();
   });
 
   test('is for administrators: a moderator sees no access and nothing is requested', async () => {
