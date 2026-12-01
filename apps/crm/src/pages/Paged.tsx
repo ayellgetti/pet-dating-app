@@ -32,11 +32,16 @@ export function PagedList<T>({
       {(data) => {
         const items = data.pages.flatMap((p) => p.items);
         return (
-          <Page title={title} wide>
+          <Page
+            title={title}
+            wide="site"
+            action={
+              <Button variant="secondary" onClick={() => query.refetch()} loading={query.isRefetching}>
+                Refresh
+              </Button>
+            }
+          >
             {toolbar}
-            <Button variant="secondary" className="self-start" onClick={() => query.refetch()} loading={query.isRefetching}>
-              Refresh
-            </Button>
             {items.length ? children(items) : <p>{empty}</p>}
             {query.hasNextPage && (
               <Button variant="secondary" onClick={() => query.fetchNextPage()} loading={query.isFetchingNextPage}>

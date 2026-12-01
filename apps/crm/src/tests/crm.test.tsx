@@ -1,6 +1,6 @@
 import { createQueryClient } from '@pet/client';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -82,6 +82,64 @@ describe('access', () => {
     routes['/api/admin/reports'] = fail(403, 'FORBIDDEN', 'You do not have access to this.');
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
+  });
+});
+
+describe('layout', () => {
+  const queue = { '/api/admin/reports': ok([]) };
+  const menu = () => within(screen.getByRole('navigation', { name: 'Main' }));
+  const menuButton = () => screen.getByRole('button', { name: 'Menu' });
+  const links = (group: string) =>
+    within(menu().getByRole('list', { name: group }))
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+
+  test('an administrator sees grouped screens and who is signed in', async () => {
+    open('/reports', { ...queue, '/api/me': staff(['ADMIN']) });
+    await screen.findByText('No reports here.');
+    expect(links('Moderation')).toEqual(['Reports', 'Photos']);
+    expect(links('Administration')).toEqual(['Deletion requests', 'Audit log']);
+    expect(menu().getByRole('link', { name: 'Reports' }).getAttribute('aria-current')).toBe('page');
+    const account = screen.getByRole('group', { name: 'Signed in' });
+    expect(account.textContent).toContain('mod@example.test');
+    expect(account.textContent).toContain('Administrator');
+    expect(within(account).getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  test('a moderator has no administration group', async () => {
+    open('/reports', { ...queue, ...moderator });
+    await screen.findByText('No reports here.');
+    expect(menu().queryByRole('list', { name: 'Administration' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Signed in' }).textContent).toContain('Moderator');
+  });
+
+  test('the phone menu opens, and closes on Escape or after a choice', async () => {
+    open('/reports', { ...queue, ...moderator, '/api/admin/media': ok([]) });
+    await screen.findByText('No reports here.');
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(menuButton());
+    expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(menuButton());
+    fireEvent.click(menu().getByRole('link', { name: 'Photos' }));
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('the sign-in screen has no menu', async () => {
+    open('/login', {});
+    await screen.findByRole('heading', { name: 'Staff sign in' });
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+  });
+
+  test('the report queue is a table', async () => {
+    open('/reports', { ...moderator, '/api/admin/reports': ok([summary]) });
+    const row = (await screen.findByRole('link', { name: 'Harassment' })).closest('tr')!;
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Reason', 'Status', 'About', 'Filed', 'Reporter']);
+    expect(row.textContent).toContain('New');
+    expect(row.textContent).toContain('An owner');
+    expect(row.textContent).toContain('cccccccc');
   });
 });
 

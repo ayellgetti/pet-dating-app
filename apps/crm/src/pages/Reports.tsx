@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { shortId, when } from '../session';
 import { PagedList } from './Paged';
+import { cell, Table } from './Table';
 
 type Summary = {
   id: string;
@@ -41,6 +42,13 @@ type Report = Summary & {
 
 const about = (r: Summary) => (r.targetPetId ? 'A pet' : r.targetOwnerId ? 'An owner' : 'The platform');
 
+/** New cases stand out and finished ones fade. The word carries the meaning. */
+const statusTone: Partial<Record<ReportStatus, string>> = {
+  NEW: 'bg-primary-soft text-primary-strong',
+  NO_VIOLATION: 'bg-line text-muted',
+  CLOSED: 'bg-line text-muted',
+};
+
 export function Reports() {
   // Kept in the address, so going back from a case returns to the same list.
   const [params, setParams] = useSearchParams();
@@ -54,29 +62,38 @@ export function Reports() {
       toolbar={
         <>
           <p>Oldest first. Reports you filed, or are named in, are left out.</p>
-          <SelectField
-            label="Show"
-            value={status}
-            onChange={(e) => setParams(e.target.value ? { status: e.target.value } : {})}
-            empty="All open cases"
-            options={Object.fromEntries(REPORT_STATUSES.map((s) => [s, words(s)]))}
-          />
+          <div className="w-full max-w-xs">
+            <SelectField
+              label="Show"
+              value={status}
+              onChange={(e) => setParams(e.target.value ? { status: e.target.value } : {})}
+              empty="All open cases"
+              options={Object.fromEntries(REPORT_STATUSES.map((s) => [s, words(s)]))}
+            />
+          </div>
         </>
       }
     >
       {(reports) => (
-        <ul className="flex flex-col gap-2">
+        <Table label="Report queue" caption="Reports, oldest first" headings={['Reason', 'Status', 'About', 'Filed', 'Reporter']}>
           {reports.map((r) => (
-            <li key={r.id}>
-              <Link to={`/reports/${r.id}`} className="flex flex-col rounded-2xl bg-surface shadow-soft p-4 hover:underline">
-                <span className="font-semibold">{words(r.category)}</span>
-                <span className="text-muted">
-                  {words(r.status)} · About: {about(r)} · {when(r.createdAt)}
+            <tr key={r.id}>
+              <td className={`${cell} whitespace-nowrap`}>
+                <Link to={`/reports/${r.id}`} className="flex min-h-11 items-center font-semibold text-primary-strong underline">
+                  {words(r.category)}
+                </Link>
+              </td>
+              <td className={cell}>
+                <span className={`whitespace-nowrap rounded-full px-3 py-1 font-semibold ${statusTone[r.status] ?? 'border border-border'}`}>
+                  {words(r.status)}
                 </span>
-              </Link>
-            </li>
+              </td>
+              <td className={`${cell} whitespace-nowrap`}>{about(r)}</td>
+              <td className={`${cell} whitespace-nowrap`}>{when(r.createdAt)}</td>
+              <td className={cell}>{shortId(r.reporterId)}</td>
+            </tr>
           ))}
-        </ul>
+        </Table>
       )}
     </PagedList>
   );
@@ -200,65 +217,72 @@ export function ReportDetail() {
   return (
     <Loaded query={query} title="Report">
       {(report) => (
-        <Page title={words(report.category)} wide>
+        <Page title={words(report.category)} wide="site">
           <p>
             <Link className="underline" to="/reports">Back to reports</Link>
           </p>
           <p className="text-muted">
             {words(report.status)} · Filed {when(report.createdAt)} by owner {shortId(report.reporterId)}
           </p>
-          <Card title="What was reported">
-            <p className="whitespace-pre-line">{report.details ?? 'No details were given.'}</p>
-            {report.targetOwner && (
-              <>
-                <AsFiled snapshot={report.snapshot} />
-                <h3 className="font-semibold">As it is now</h3>
-              </>
-            )}
-            {report.targetOwner && (
-              <p>
-                <strong>Owner:</strong> {report.targetOwner.displayName ?? 'Unknown'} ({shortId(report.targetOwner.id)}), account{' '}
-                {words(report.targetOwner.status).toLowerCase()}
-                {report.targetOwner.bio && <span className="block whitespace-pre-line">{report.targetOwner.bio}</span>}
-              </p>
-            )}
-            {report.targetPet && (
-              <p>
-                <strong>Pet:</strong> {report.targetPet.name}, {words(report.targetPet.species).toLowerCase()}
-                {report.targetPet.deletedAt && ' (deleted by the owner)'}
-                {report.targetPet.bio && <span className="block whitespace-pre-line">{report.targetPet.bio}</span>}
-              </p>
-            )}
-            {!report.targetOwner && !report.targetPet && <p>This is about the platform.</p>}
-          </Card>
-          <Card title="History">
-            {!report.actions.length && <p>No changes yet.</p>}
-            <ol className="flex flex-col gap-2">
-              {report.actions.map((a) => (
-                <li key={a.id}>
-                  <strong>
-                    {a.accountAction ? `Account ${words(a.accountAction).toLowerCase()}` : `${words(a.fromStatus)} to ${words(a.toStatus)}`}
-                  </strong>{' '}
-                  by {shortId(a.actorId)}, {when(a.createdAt)}
-                  <span className="block whitespace-pre-line">{a.reason}</span>
-                  {a.evidenceRef && <span className="block text-muted">Evidence: {a.evidenceRef}</span>}
-                </li>
-              ))}
-            </ol>
-          </Card>
-          {report.targetOwner && (
-            <Card title="Account">
-              <p role="status">
-                {report.targetOwner.displayName ?? 'This owner'}: account {words(report.targetOwner.status).toLowerCase()}.
-              </p>
-              {/* Keyed by status, so the form starts clean after each change. */}
-              <AccountForm key={report.targetOwner.status} report={report} reload={() => query.refetch()} />
-            </Card>
-          )}
-          <Card title="Next step">
-            {/* Keyed by status, so the form starts clean after each change. */}
-            <StatusForm key={report.status} report={report} reload={() => query.refetch()} />
-          </Card>
+          {/* On a wide screen the evidence is on the left and what to do about it on the right. */}
+          <div className="grid items-start gap-4 lg:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+              <Card title="What was reported">
+                <p className="whitespace-pre-line">{report.details ?? 'No details were given.'}</p>
+                {report.targetOwner && (
+                  <>
+                    <AsFiled snapshot={report.snapshot} />
+                    <h3 className="font-semibold">As it is now</h3>
+                  </>
+                )}
+                {report.targetOwner && (
+                  <p>
+                    <strong>Owner:</strong> {report.targetOwner.displayName ?? 'Unknown'} ({shortId(report.targetOwner.id)}), account{' '}
+                    {words(report.targetOwner.status).toLowerCase()}
+                    {report.targetOwner.bio && <span className="block whitespace-pre-line">{report.targetOwner.bio}</span>}
+                  </p>
+                )}
+                {report.targetPet && (
+                  <p>
+                    <strong>Pet:</strong> {report.targetPet.name}, {words(report.targetPet.species).toLowerCase()}
+                    {report.targetPet.deletedAt && ' (deleted by the owner)'}
+                    {report.targetPet.bio && <span className="block whitespace-pre-line">{report.targetPet.bio}</span>}
+                  </p>
+                )}
+                {!report.targetOwner && !report.targetPet && <p>This is about the platform.</p>}
+              </Card>
+              <Card title="History">
+                {!report.actions.length && <p>No changes yet.</p>}
+                <ol className="flex flex-col gap-2">
+                  {report.actions.map((a) => (
+                    <li key={a.id}>
+                      <strong>
+                        {a.accountAction ? `Account ${words(a.accountAction).toLowerCase()}` : `${words(a.fromStatus)} to ${words(a.toStatus)}`}
+                      </strong>{' '}
+                      by {shortId(a.actorId)}, {when(a.createdAt)}
+                      <span className="block whitespace-pre-line">{a.reason}</span>
+                      {a.evidenceRef && <span className="block text-muted">Evidence: {a.evidenceRef}</span>}
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              {report.targetOwner && (
+                <Card title="Account">
+                  <p role="status">
+                    {report.targetOwner.displayName ?? 'This owner'}: account {words(report.targetOwner.status).toLowerCase()}.
+                  </p>
+                  {/* Keyed by status, so the form starts clean after each change. */}
+                  <AccountForm key={report.targetOwner.status} report={report} reload={() => query.refetch()} />
+                </Card>
+              )}
+              <Card title="Next step">
+                {/* Keyed by status, so the form starts clean after each change. */}
+                <StatusForm key={report.status} report={report} reload={() => query.refetch()} />
+              </Card>
+            </div>
+          </div>
         </Page>
       )}
     </Loaded>

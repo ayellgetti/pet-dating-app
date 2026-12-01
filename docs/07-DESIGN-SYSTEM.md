@@ -95,7 +95,7 @@ Only fonts already on the device are used: Avenir Next on Apple devices, otherwi
 ## 6. Spacing, shape, and depth
 
 - Spacing follows Tailwind's 4px scale. Page gutter 16px; gap between blocks 16px.
-- Page width: 448px (`max-w-md`) for owner screens, 768px (`max-w-3xl`) for staff pages and the website's text pages, 1152px (`max-w-6xl`) for the website start page, header, and footer.
+- Page width: 448px (`max-w-md`) for owner screens, 768px (`max-w-3xl`) for the website's text pages, 1152px (`max-w-6xl`) for moderator app screens and the website start page, header, and footer.
 
 | Shape | Class | Used for |
 |---|---|---|
@@ -124,6 +124,8 @@ Only fonts already on the device are used: Avenir Next on Apple devices, otherwi
 | Header | Paw mark and name; round bell button with unread count; on Discover, a small filter icon beside it. Absent on the welcome, log-in, and sign-up screens |
 | Bottom bar (phones) | Discover, Matches, **My pets** raised in the middle, Profile, Safety; icon and label. Selected: bold pink |
 | Top bar (wide screens) | Same links in a row; selected one has a soft pink pill |
+| Moderator app layout | From 768px a 256px menu down the left side, grouped into Moderation and Administration, with the signed-in email, role, and Sign out at the foot. Below that, a top bar with a Menu button that closes on a choice or Escape. Signed-out and no-access screens have a plain header and no menu |
+| Staff lists | Reports, audit log, and deletion requests are tables that scroll sideways on narrow screens; status shows as a worded badge. Photos to review are a grid. A report puts the evidence and history beside the account and next-step forms on wide screens |
 | Website header and footer | Header stays at the top. From 768px the links sit in a row; below it a Menu button opens them in a column, and it closes on a choice or Escape. Footer: Explore, Your account, and Legal in one, two, or four columns |
 | Website start page | Steps run downwards on narrow screens and across from 1024px; the safety points and meetup checklist sit side by side |
 | Welcome | Full pink gradient, large paw, headline at the lower left, outlined Log in and white Sign up |

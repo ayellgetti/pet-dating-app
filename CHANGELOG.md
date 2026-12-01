@@ -55,6 +55,7 @@ All notable project changes should be recorded here.
 - 2026-12-01: website menu for phones and wide screens, new footer, wider desktop layout, and the meetup checklist on the start page. The Safety page now says that a distance range is shown for pets in social discovery.
 - 2026-12-01: in Docker, the three web apps show saved source changes without a rebuild.
 - 2026-12-01: `pnpm --filter @pet/api demo` loads demo owners, pets, matches and messages into a local development database.
+- 2026-12-01: the moderator app has an admin layout: side menu, tables for reports, audit log and deletion requests, a photo grid, and a two-column report screen.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed
