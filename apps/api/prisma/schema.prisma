@@ -307,15 +307,21 @@ model AuthToken {
   @@map("auth_tokens")
 }
 
-/// Local stand-in for an email provider. Holds tokens in links, so treat rows as secrets.
+/// Email waiting to be sent, or kept locally when no SMTP server is configured. A body can hold a
+/// sign-in link, so treat rows as secrets. It is emptied once sent or given up.
 model EmailOutbox {
-  id        String   @id @default(uuid()) @db.Uuid
-  toEmail   String   @map("to_email")
-  subject   String
-  body      String
-  createdAt DateTime @default(now()) @map("created_at")
+  id            String    @id @default(uuid()) @db.Uuid
+  toEmail       String    @map("to_email")
+  subject       String
+  body          String
+  /// When to try sending. Null: never (kept locally, already sent, or given up).
+  nextAttemptAt DateTime? @map("next_attempt_at")
+  attempts      Int       @default(0)
+  sentAt        DateTime? @map("sent_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
 
   @@index([toEmail, createdAt])
+  @@index([nextAttemptAt])
   @@map("email_outbox")
 }
 

@@ -2,12 +2,22 @@ import { Router } from 'express';
 import { prisma } from '../../db';
 import type { Prisma } from '../../generated/prisma/client';
 
+/** Sending to one address is capped, so nobody can fill a stranger's inbox by asking again and again. */
+export const EMAILS_PER_ADDRESS_PER_HOUR = 5;
+
 /**
- * Writes email to the local outbox table. Pass a transaction client to commit the email with other writes.
- * shortcut: no real delivery. When a provider is chosen (doc 20, ADR-003), send after commit, never inside a transaction.
+ * Writes email to the outbox table. Pass a transaction client to commit the email with other writes.
+ * With an SMTP server configured it is then sent by `deliver.ts`; without one it stays here.
  */
 export async function sendEmail(toEmail: string, subject: string, body: string, db: Prisma.TransactionClient = prisma) {
-  await db.emailOutbox.create({ data: { toEmail, subject, body } });
+  if (!process.env.SMTP_HOST) {
+    await db.emailOutbox.create({ data: { toEmail, subject, body } });
+    return;
+  }
+  const recent = await db.emailOutbox.count({ where: { toEmail, createdAt: { gt: new Date(Date.now() - 3_600_000) } } });
+  const send = recent < EMAILS_PER_ADDRESS_PER_HOUR;
+  // One over the cap is recorded without its link, and never sent.
+  await db.emailOutbox.create({ data: { toEmail, subject, body: send ? body : '', nextAttemptAt: send ? new Date() : null } });
 }
 
 /** Development only. Mounted only when ENABLE_DEV_OUTBOX=true, because rows contain live tokens. */

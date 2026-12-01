@@ -76,7 +76,7 @@ Supabase is not the backend. Phase 1 enforces authorization in Express and tests
 
 | Integration | Phase 1 choice |
 |---|---|
-| Email | Local outbox until a provider is chosen |
+| Email | SMTP when configured (ADR-023), otherwise a local outbox. No provider is chosen |
 | Media | Local disk behind a storage module |
 | Payments, ads, maps, push, analytics, OpenAI, production hosting | Not integrated |
 

@@ -33,7 +33,7 @@ Moderator and admin authority comes from `role_assignments`. Premium is not a ro
 - Terms, Privacy, and community-rules consent are stored with version `2026-11-30` and method `checkbox`.
 - The in-app legal text is a development draft and is labelled as such.
 - Email verification and password reset use single-use hashed tokens. The API response does not include the token.
-- Messages are written to `email_outbox`. `GET /api/dev/outbox` exists only when `ENABLE_DEV_OUTBOX=true` and `NODE_ENV=development`. The session cookie is `Secure` unless `NODE_ENV=development`.
+- Messages are written to `email_outbox` (sending them: ADR-023). `GET /api/dev/outbox` exists only when `ENABLE_DEV_OUTBOX=true` and `NODE_ENV=development`. The session cookie is `Secure` unless `NODE_ENV=development`.
 - Recovery responses do not reveal whether the email is registered.
 - Login and registration are rate-limited in process memory. That limiter is not a multi-instance control.
 - Account deletion in Phase 1 records `DELETION_REQUESTED` after the password is checked again. It does not hard-delete rows.
@@ -256,6 +256,19 @@ Added 2026-12-01.
 - Owner app: a header link with the unread count, and `/notifications`. Opening a chat reads its match and message notifications; opening meetups reads the meetup ones. The app asks again every 30 seconds while open.
 - Not built: push, email, reminders, quiet hours, moderation and account security notices, and a retention rule for old notifications.
 - Row locks on accounts and matches use `FOR NO KEY UPDATE`, because writing a notification refers to the recipient's account and the match. With `FOR UPDATE`, two owners writing to each other at once deadlocked.
+
+## ADR-023 Email delivery over SMTP
+
+Added 2026-12-01.
+
+- Email is sent with Nodemailer to the SMTP server named in the environment. No provider is chosen: any SMTP service works. Without `SMTP_HOST`, messages stay in the outbox and are never sent, even if a server is configured later.
+- The outbox row is written with the change that causes it. A loop in the API sends due rows every 5 seconds, so nothing is sent for a transaction that rolled back, and requests do not wait for the mail server.
+- A row is claimed with `FOR UPDATE SKIP LOCKED` and its next try booked before sending, so several API instances do not send it twice. Delivery is at least once.
+- Failures are retried after 1, 2, 4, 8, 16, 32, and 60 minutes, then given up after the eighth try. Logs hold the row id and error code only.
+- The body is erased once sent or given up, because it can hold a sign-in link.
+- At most 5 messages are queued for one address in an hour. This also means someone repeating requests for an address can delay its owner's own reset for up to an hour.
+- Port 465 uses TLS from the start. Other ports require STARTTLS, except to a server on the same machine. The server refuses to start with a partial configuration.
+- Not built: HTML messages, bounce and complaint handling, a staff view of failed messages, and removal of old outbox rows. A live service also needs a sending domain with SPF, DKIM, and DMARC set up at the provider, and the privacy notice must name the provider.
 
 ## ADR-004 Pets, media, and intents
 
