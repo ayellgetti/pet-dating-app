@@ -8,7 +8,7 @@ export function Audit() {
     <PagedList<Entry> title="Audit log" path="/admin/audit-logs" queryKey={['audit']} empty="Nothing has been recorded yet.">
       {(entries) => (
         // Scrolls sideways on narrow screens; focusable so the keyboard can scroll it too.
-        <div className="overflow-x-auto rounded-lg bg-surface" tabIndex={0} role="region" aria-label="Audit entries">
+        <div className="overflow-x-auto rounded-2xl bg-surface shadow-soft" tabIndex={0} role="region" aria-label="Audit entries">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Recorded actions, newest first</caption>
             <thead>

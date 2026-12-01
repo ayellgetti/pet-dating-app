@@ -5,7 +5,7 @@ import { Link, NavLink, Route, Routes, useParams } from 'react-router-dom';
 /** Where the owner app lives. Set VITE_APP_URL for any other environment. */
 export const APP_URL: string = import.meta.env.VITE_APP_URL ?? 'http://localhost:5173';
 
-const appButton = 'min-h-11 rounded-lg px-4 py-2.5 text-center font-semibold';
+const appButton = 'min-h-12 rounded-full px-6 py-3 text-center font-semibold';
 
 function Home() {
   return (

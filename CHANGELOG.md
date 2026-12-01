@@ -42,6 +42,7 @@ All notable project changes should be recorded here.
 - 2026-12-01: Fixed: only the latest notification of each type is kept per match, so repeated changes cannot bury other notices.
 - 2026-12-01: Fixed: reports keep the reported text as filed, and moderators see it beside the current text. Photos are not kept yet.
 - 2026-12-01: Database migration `report_snapshot` (`reports.snapshot`). Reports filed before it have no copy.
+- 2026-12-01: New theme in all three apps: rose pink, pill controls, rounded cards, an icon bottom bar with a raised pet button, large pet cards, a welcome panel, and new app icons. Colours, fonts and components are recorded in `docs/07`.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

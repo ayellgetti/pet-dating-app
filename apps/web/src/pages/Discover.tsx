@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
+import { Bookmark, Cross, Heart } from '../icons';
 import { type Me } from '../session';
 import { BlockButton, PetCard, useReaction, type OtherPet, type Reaction } from './PetCard';
 import type { Pet } from './petFields';
@@ -87,7 +88,7 @@ function FilterForm({ species, filters, onApply }: { species: Species; filters: 
     onApply({ radiusKm: Number(data.get('radiusKm')), ageBands: all('ageBands'), sizeClasses: all('sizeClasses'), activityLevels: all('activityLevels'), temperament: all('temperament') });
   }
   return (
-    <details className="rounded-lg bg-surface p-4">
+    <details className="rounded-2xl bg-surface shadow-soft p-4">
       <summary className="min-h-11 cursor-pointer font-semibold">Filters</summary>
       <form onSubmit={submit} className="mt-3 flex flex-col gap-4">
         <SelectField label="Distance" name="radiusKm" defaultValue={filters.radiusKm} options={Object.fromEntries(RADIUS_CHOICES_KM.map((km) => [km, `Up to ${km} km`]))} />
@@ -102,6 +103,8 @@ function FilterForm({ species, filters, onApply }: { species: Species; filters: 
 }
 
 type CardPage = { items: OtherPet[]; nextCursor: string | undefined };
+
+const DECISION_ICONS = { pass: Cross, save: Bookmark, like: Heart };
 
 /** A paged list of other pets with the decisions that can be made on them. */
 function CardList({
@@ -141,9 +144,15 @@ function CardList({
   return (
     <>
       {match && (
-        <Alert tone="success">
-          It is a match with {match.name}! <Link className="underline" to={`/matches/${match.id}`}>Open the chat</Link>
-        </Alert>
+        <div role="status" className="flex flex-col items-center gap-3 rounded-3xl bg-primary-soft p-6 text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-surface shadow-lift">
+            <Heart className="h-8 w-8" />
+          </span>
+          <p className="text-2xl font-bold text-primary-strong">It is a match with {match.name}!</p>
+          <Link className="flex min-h-12 w-full items-center justify-center rounded-full bg-primary font-semibold text-surface" to={`/matches/${match.id}`}>
+            Open the chat
+          </Link>
+        </div>
       )}
       {react.error && <Alert tone="error">{react.error.message}</Alert>}
       {query.isPending && <p role="status">Looking…</p>}
@@ -163,18 +172,22 @@ function CardList({
           actions={
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap gap-2">
-                {decisions.map(([action, label]) => (
-                  <Button
-                    key={action}
-                    className="flex-1"
-                    variant={action === 'like' ? 'primary' : 'secondary'}
-                    disabled={react.isPending}
-                    aria-label={`${label} ${pet.name}`}
-                    onClick={() => react.mutate({ pet, action })}
-                  >
-                    {label}
-                  </Button>
-                ))}
+                {decisions.map(([action, label]) => {
+                  const Icon = DECISION_ICONS[action];
+                  return (
+                    <Button
+                      key={action}
+                      className="flex-1 px-3"
+                      variant={action === 'like' ? 'primary' : 'secondary'}
+                      disabled={react.isPending}
+                      aria-label={`${label} ${pet.name}`}
+                      onClick={() => react.mutate({ pet, action })}
+                    >
+                      <Icon className="h-5 w-5" />
+                      {label}
+                    </Button>
+                  );
+                })}
               </div>
               <BlockButton ownerId={pet.owner.id} about={pet.name} onBlocked={() => remove((p) => p.owner.id === pet.owner.id)} />
             </div>

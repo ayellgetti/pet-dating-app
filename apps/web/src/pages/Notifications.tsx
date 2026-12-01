@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { EditingNotice } from '../common';
+import { Calendar, Chat, Heart } from '../icons';
 import { type Me } from '../session';
 
 type Notice = { id: string; type: NotificationType; matchId: string | null; petName: string | null; readAt: string | null; createdAt: string };
@@ -50,6 +51,8 @@ function text({ type, petName }: Notice) {
   }[type];
 }
 
+const iconFor = (type: NotificationType) => (type === 'MATCH_CREATED' ? Heart : type === 'MESSAGE_RECEIVED' ? Chat : Calendar);
+
 export function Notifications({ me }: { me: Me }) {
   const active = me.status === 'ACTIVE';
   const notices = useInfiniteQuery({
@@ -82,24 +85,32 @@ export function Notifications({ me }: { me: Me }) {
         </>
       )}
       {notices.data && !list.length && <p>Nothing yet.</p>}
-      <ul className="flex flex-col gap-3">
-        {list.map((notice) => (
-          <li key={notice.id}>
-            <Link
-              // A meetup notice, and any whose match is gone, is answered on the meetups screen.
-              to={notice.matchId && !notice.type.startsWith('MEETUP_') ? `/matches/${notice.matchId}` : '/meetups'}
-              className="flex min-h-11 flex-col rounded-lg bg-surface p-3 hover:underline"
-            >
-              <span className={notice.readAt ? '' : 'font-semibold'}>
-                {!notice.readAt && <span className="mr-2 text-primary">New</span>}
-                {text(notice)}
-              </span>
-              <time dateTime={notice.createdAt} className="text-sm text-muted">
-                {new Date(notice.createdAt).toLocaleString()}
-              </time>
-            </Link>
-          </li>
-        ))}
+      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-3xl bg-surface shadow-soft empty:hidden">
+        {list.map((notice) => {
+          const Icon = iconFor(notice.type);
+          return (
+            <li key={notice.id}>
+              <Link
+                // A meetup notice, and any whose match is gone, is answered on the meetups screen.
+                to={notice.matchId && !notice.type.startsWith('MEETUP_') ? `/matches/${notice.matchId}` : '/meetups'}
+                className="flex min-h-16 items-center gap-3 p-4 hover:bg-primary-soft"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className={notice.readAt ? '' : 'font-semibold'}>
+                    {!notice.readAt && <span className="mr-2 text-primary-strong">New</span>}
+                    {text(notice)}
+                  </span>
+                  <time dateTime={notice.createdAt} className="text-sm text-muted">
+                    {new Date(notice.createdAt).toLocaleString()}
+                  </time>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {notices.hasNextPage && (
         <Button variant="secondary" loading={notices.isFetchingNextPage} onClick={() => notices.fetchNextPage()}>

@@ -33,7 +33,7 @@ function Review({ item, onDecided }: { item: Waiting; onDecided: (message: strin
   const failure = approve.error ?? reject.failure;
   return (
     <div className="flex flex-col gap-3">
-      <img src={`/api/admin/media/${item.id}/file`} alt={`Waiting ${words(item.kind).toLowerCase()} from owner ${shortId(item.ownerId)}`} className="max-h-96 self-start rounded-lg" />
+      <img src={`/api/admin/media/${item.id}/file`} alt={`Waiting ${words(item.kind).toLowerCase()} from owner ${shortId(item.ownerId)}`} className="max-h-96 self-start rounded-2xl" />
       <Button onClick={() => approve.mutate()} loading={approve.isPending} disabled={reject.pending}>
         Approve
       </Button>
@@ -75,7 +75,7 @@ export function Media() {
       {(items) => (
         <ul className="flex flex-col gap-3">
           {items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-3 rounded-lg bg-surface p-4">
+            <li key={item.id} className="flex flex-col gap-3 rounded-2xl bg-surface shadow-soft p-4">
               <p>
                 <strong>{item.kind === 'AVATAR' ? 'Profile photo' : 'Pet photo'}</strong> from owner {shortId(item.ownerId)}, {when(item.createdAt)}
               </p>

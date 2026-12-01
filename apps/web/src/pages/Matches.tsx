@@ -5,6 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
+import { Paw } from '../icons';
 import { type Me } from '../session';
 import { ChatMeetup } from './Meetups';
 import { useMarkRead, useUnread } from './Notifications';
@@ -45,9 +46,9 @@ export function Matches({ me }: { me: Me }) {
 
   return (
     <Page title="Matches">
-      <p>
-        <Link className="underline" to="/meetups">Your meetups</Link>
-      </p>
+      <Link className="flex min-h-12 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary-strong" to="/meetups">
+        Your meetups
+      </Link>
       {matches.isPending && <p role="status">Loading…</p>}
       {matches.isError && (
         <>
@@ -63,18 +64,22 @@ export function Matches({ me }: { me: Me }) {
           <Link className="underline" to="/discover">Discover pets</Link>
         </p>
       )}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-3xl bg-surface shadow-soft empty:hidden">
         {list.map(({ matchId, pet }) => (
           <li key={matchId}>
-            <Link to={`/matches/${matchId}`} className="flex min-h-11 items-center gap-3 rounded-lg bg-surface p-3 hover:underline">
-              {pet.photoIds[0] && <img src={`/api/media/${pet.photoIds[0]}`} alt="" className="h-14 w-14 rounded-full object-cover" />}
-              <span className="flex flex-col">
-                <span className="font-semibold">
-                  {pet.name}
-                  {mark(matchId) && <span className="ml-2 text-primary">{mark(matchId)}</span>}
+            <Link to={`/matches/${matchId}`} className="flex min-h-20 items-center gap-3 p-4 hover:bg-primary-soft">
+              {pet.photoIds[0] ? (
+                <img src={`/api/media/${pet.photoIds[0]}`} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                  <Paw />
                 </span>
-                <span className="text-muted">{['Social', pet.owner.displayName, pet.distanceBand && DISTANCE[pet.distanceBand]].filter(Boolean).join(' · ')}</span>
+              )}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-semibold">{pet.name}</span>
+                <span className="text-sm text-muted">{['Social', pet.owner.displayName, pet.distanceBand && DISTANCE[pet.distanceBand]].filter(Boolean).join(' · ')}</span>
               </span>
+              {mark(matchId) && <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-bold text-surface">{mark(matchId)}</span>}
             </Link>
           </li>
         ))}
@@ -173,7 +178,7 @@ export function Chat({ me }: { me: Me }) {
       {messages.data && !thread.length && <p>No messages yet. Say hello.</p>}
       <ol role="log" aria-label="Messages" className="flex flex-col gap-2">
         {thread.map((m) => (
-          <li key={m.id} className={`max-w-[85%] rounded-lg p-3 ${m.mine ? 'self-end bg-primary text-surface' : 'self-start bg-surface'}`}>
+          <li key={m.id} className={`max-w-[85%] rounded-3xl px-4 py-3 ${m.mine ? 'self-end rounded-br-md bg-primary text-surface' : 'self-start rounded-bl-md bg-surface shadow-soft'}`}>
             <span className="sr-only">{m.mine ? 'You: ' : 'Them: '}</span>
             <span className="whitespace-pre-line break-words">{m.body}</span>
             <time dateTime={m.createdAt} className="mt-1 block text-xs opacity-80">

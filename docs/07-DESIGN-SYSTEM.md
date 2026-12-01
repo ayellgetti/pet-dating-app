@@ -6,65 +6,163 @@ Maintain a consistent visual language across the web app and PWA. Implement toke
 
 ## 2. Brand direction
 
-Suggested direction: friendly, optimistic, trustworthy and inclusive. The final brand identity, logo and exact palette require owner approval.
+Friendly, optimistic, trustworthy and inclusive.
 
-Suggested starting palette (provisional):
-- Primary: warm coral or terracotta.
-- Secondary: soft teal.
-- Accent: sunny amber.
-- Background: warm off-white.
-- Surface: white.
-- Text: deep charcoal.
-- Success, warning, danger and info: accessible semantic colours.
+**Theme approved 2026-12-01:** a modern dating-app look chosen by the owner from a reference sheet: rose pink, white cards, pill-shaped controls, large photo cards, and a bottom bar with a raised middle button. The reference set the direction only. Its layouts, images, font and wording are not copied (doc 06, section 10).
 
-Do not treat these provisional values as final brand approval.
+Still open and needing owner approval: final product name, logo, and brand identity. The paw mark is a placeholder.
 
-## 3. Typography
+## 3. Where the theme lives
 
-- Use a highly legible sans-serif family.
-- Establish a consistent scale for display, headings, body, captions and labels.
-- Avoid overly small text, especially on mobile.
-- Use readable line lengths and sufficient line height.
+| What | File |
+|---|---|
+| Colour and font variables | `packages/ui/src/tokens.css` |
+| Tailwind names for colours, font, and shadows | `packages/ui/tailwind-preset.js` |
+| Buttons, fields, cards, alerts, page layout | `packages/ui/src/index.tsx` |
+| Owner app icons | `apps/web/src/icons.tsx` |
+| Welcome panel | `apps/web/src/Hero.tsx` |
+| App icon and install colours | each app's `public/icon.svg`, `icon-192.png`, `icon-512.png`, `index.html`, `vite.config.ts` |
 
-## 4. Spacing and layout
+The owner app, moderator app, and marketing site share the tokens and shared components, so a change there reaches all three. Change a value in the token file, not in a screen.
 
-- Use a consistent spacing scale based on 4px or 8px increments.
-- Define content max-widths.
-- Maintain consistent page gutters.
-- Use a spacing token rather than arbitrary values.
+## 4. Colours
 
-## 5. Components
+Tokens are written as space-separated RGB channels so opacity can be applied (`bg-primary/50`).
 
-Create reusable variants for:
-- Buttons: primary, secondary, tertiary, destructive.
-- Inputs, selects, date pickers and text areas.
-- Pet cards and owner cards.
-- Intent badges.
-- Verification indicators.
-- Tabs and navigation.
-- Dialogs, drawers and toasts.
-- Empty states and skeletons.
-- Report/block action menus.
-- Subscription and ad cards.
+| Token | Hex | RGB | Use |
+|---|---|---|---|
+| `primary` | `#D81B60` | 216 27 96 | Main actions, own chat bubbles, badges, logo |
+| `primary-strong` | `#AD1457` | 173 20 87 | Hover, gradient end, pink text on `primary-soft` |
+| `primary-soft` | `#FDE8F0` | 253 232 240 | Soft highlights, icon circles, selected tab on wide screens |
+| `secondary` | `#0F6E6A` | 15 110 106 | Focus ring, Social badge, information notes, safety checklist |
+| `accent` | `#FFBF47` | 255 191 71 | Offline banner |
+| `background` | `#FAF9FB` | 250 249 251 | Page background |
+| `surface` | `#FFFFFF` | 255 255 255 | Cards, header, bottom bar, text on pink |
+| `text` | `#1E1E2A` | 30 30 42 | Body text |
+| `muted` | `#626274` | 98 98 116 | Secondary text |
+| `border` | `#8C8C9A` | 140 140 154 | Outlines of inputs and secondary buttons |
+| `line` | `#ECE9EE` | 236 233 238 | Decorative dividers only |
+| `success` | `#1A703F` | 26 112 63 | Success notes |
+| `danger` | `#B3261E` | 179 38 30 | Errors and destructive actions |
 
-## 6. Component states
+Other fixed values: the photo shade on pet cards is black from 85% to transparent, and the pink gradient runs from `primary` to `primary-strong`.
+
+### Contrast
+
+WCAG 2.2 AA asks 4.5:1 for normal text and 3:1 for large text, icons, and control outlines.
+
+| Pair | Ratio |
+|---|---|
+| White on `primary` | 4.95 |
+| White on `primary-strong` | 6.97 |
+| `primary` on white / on `background` | 4.95 / 4.71 |
+| `primary-strong` on `primary-soft` | 5.96 |
+| `text` on white / `background` / `primary-soft` | 16.48 / 15.70 / 14.11 |
+| `muted` on white / `background` / `primary-soft` | 5.97 / 5.69 / 5.11 |
+| `secondary` on white | 6.07 |
+| `danger` on white / `primary-soft` | 6.54 / 5.60 |
+| `success` on white | 6.12 |
+| `text` on `accent` | 10.04 |
+| `border` on white / `background` (outlines) | 3.32 / 3.16 |
+| `primary` on `primary-soft` | 4.23: **icons only, not normal text** |
+
+`line` is too faint to outline a control. A brighter pink than `primary` fails contrast with white button text.
+
+## 5. Typography
+
+Font stack (`--font`, Tailwind `font-sans`):
+
+```
+'Avenir Next', Avenir, 'Nunito Sans', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif
+```
+
+Only fonts already on the device are used: Avenir Next on Apple devices, otherwise Nunito Sans if installed, Segoe UI on Windows, Roboto on Android. Nothing is downloaded, so the text looks slightly different between devices and no font service sees visitors. One identical font everywhere would need a licensed font file shipped with the app, which needs owner approval.
+
+| Role | Classes | Size / weight |
+|---|---|---|
+| Page title (`h1`) | `text-2xl font-bold` | 24px / 700; centred on phone-width pages, left on wide pages |
+| Welcome and match headline | `text-2xl font-bold` | 24px / 700 |
+| Pet name on a card | `text-2xl font-bold` | 24px / 700 |
+| Profile name | `text-xl font-bold` | 20px / 700 |
+| Section title (`h2`) | `text-lg font-semibold` | 18px / 600 |
+| Body | default | 16px / 400 |
+| Button | `font-semibold` | 16px / 600 |
+| Field label | `text-sm font-semibold` | 14px / 600 |
+| Hint and secondary text | `text-sm text-muted` | 14px / 400 |
+| Bottom bar label and count badge | `text-xs` | 12px; nothing smaller |
+
+## 6. Spacing, shape, and depth
+
+- Spacing follows Tailwind's 4px scale. Page gutter 16px; gap between blocks 16px.
+- Page width: 448px (`max-w-md`) for owner screens, 768px (`max-w-3xl`) for staff and website pages.
+
+| Shape | Class | Used for |
+|---|---|---|
+| Pill | `rounded-full` | Buttons, inputs, selects, badges, avatars, chips |
+| 16px | `rounded-2xl` | Text areas, alerts, small cards, photos |
+| 24px | `rounded-3xl` | Cards, lists, pet cards, chat bubbles, top of the bottom bar |
+| 40px | `rounded-b-[2.5rem]` | Bottom of the welcome panel |
+
+| Shadow | Value | Used for |
+|---|---|---|
+| `shadow-soft` | `0 8px 24px rgb(30 30 42 / 0.08)` | Cards, header, lists |
+| `shadow-lift` | `0 6px 16px rgb(216 27 96 / 0.35)` | Primary buttons and the raised pet button |
+
+## 7. Components
+
+| Component | Appearance |
+|---|---|
+| Primary button | Pink pill, white text, pink shadow, at least 48px high |
+| Secondary button | White pill, grey outline |
+| Destructive button | White pill, red outline and text |
+| Disabled or loading button | 60% opacity; loading reads "Please wait…" |
+| Input and select | White pill, grey outline, 48px; red outline and message on error |
+| Card | White, 24px corners, soft shadow, 20px padding |
+| Alert | White, coloured left edge, begins with "Problem:", "Done:", or "Note:" |
+| Header | Paw mark and name; round bell button with unread count |
+| Bottom bar (phones) | Discover, Matches, **My pets** raised in the middle, Profile, Safety; icon and label. Selected: bold pink |
+| Top bar (wide screens) | Same links in a row; selected one has a soft pink pill |
+| Welcome panel | Pink gradient, white paw circle, headline, on sign-in and sign-up |
+| Pet card | 4:5 photo, name, Social badge, and distance over a dark shade; facts, trait chips, bio, owner; Pass, Save, Like; block and report |
+| No photo | Pink gradient with a paw and "No photo yet" |
+| Match banner | Soft pink panel, heart circle, "It is a match with …", button to chat |
+| List (matches, notifications) | One white block with dividers; round avatar or icon; pink pill for what is new |
+| Chat bubble | Own: pink, right. Other: white, left. Each says who for screen readers |
+
+Still to design: tabs, dialogs, drawers, toasts, loading skeletons, subscription and ad cards.
+
+## 8. Component states
 
 Every interactive component should define default, hover, focus, active, disabled, loading, error and selected states as relevant.
 
-## 7. Iconography and imagery
+- Focus: 3px `secondary` outline, 2px offset, on every control.
+- Hover: primary darkens to `primary-strong`; secondary, destructive, and list rows take `primary-soft`.
+- Selected navigation: weight and colour together, never colour alone.
+- Touch targets: at least 44px.
 
-- Use one consistent icon family.
-- Use real, licensed or user-uploaded pet images.
+## 9. Iconography and imagery
+
+- One family: hand-drawn line icons on a 24px grid, 1.8px stroke, in `apps/web/src/icons.tsx`: compass, chat, paw, person, shield, bell, heart, cross, bookmark, calendar.
+- Icons are decorative (`aria-hidden`). A visible or screen-reader label always carries the meaning.
+- Use real, licensed or user-uploaded pet images. None are bundled.
 - Provide fallback images and meaningful alt text.
 - Never infer breed, age, health or temperament solely from an image.
 
-## 8. Motion
+## 10. Motion
 
 - Use subtle transitions only when they improve comprehension.
-- Respect `prefers-reduced-motion`.
+- Respect `prefers-reduced-motion`: animations and transitions are effectively switched off in the token file.
 - Do not use animation to obscure consent, pricing or safety information.
 
-## 9. Implementation
+## 11. Product rules that outrank the look
+
+- Social and breeding stay separate and labelled.
+- Like, Pass, and Save are visible buttons; nothing depends on swiping.
+- Report and block stay reachable from profiles, cards, and chats.
+- Distance is a range and a place is an area; no exact location.
+- No control is shown for something that does not work. The reference's social sign-in, voice and video calls, follower counts, online status, photo messages, age and gender interest filters, and side menu are not built and not shown.
+
+## 12. Implementation
 
 - Keep design tokens in central theme variables.
 - Use existing project component library where possible.

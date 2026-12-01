@@ -68,7 +68,7 @@ export function Reports() {
         <ul className="flex flex-col gap-2">
           {reports.map((r) => (
             <li key={r.id}>
-              <Link to={`/reports/${r.id}`} className="flex flex-col rounded-lg bg-surface p-4 hover:underline">
+              <Link to={`/reports/${r.id}`} className="flex flex-col rounded-2xl bg-surface shadow-soft p-4 hover:underline">
                 <span className="font-semibold">{words(r.category)}</span>
                 <span className="text-muted">
                   {words(r.status)} · About: {about(r)} · {when(r.createdAt)}

@@ -1,16 +1,21 @@
-/* Provisional palette from docs/07. Not final brand approval. Channels are space-separated RGB. */
+/* The theme of docs/07. Final brand, logo and name are still open. Channels are space-separated RGB. */
 :root {
-  --primary: 168 67 43;
-  --primary-strong: 134 51 31;
+  --primary: 216 27 96;
+  --primary-strong: 173 20 87;
+  --primary-soft: 253 232 240;
   --secondary: 15 110 106;
   --accent: 255 191 71;
-  --background: 251 247 242;
+  --background: 250 249 251;
   --surface: 255 255 255;
-  --text: 31 35 40;
-  --muted: 87 96 106;
-  --border: 140 149 159;
+  --text: 30 30 42;
+  --muted: 98 98 116;
+  --border: 140 140 154;
+  --line: 236 233 238;
   --success: 26 112 63;
   --danger: 179 38 30;
+
+  /* Fonts already on the device, so nothing is downloaded and no font service sees the visitor. */
+  --font: 'Avenir Next', Avenir, 'Nunito Sans', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
 }
 
 :focus-visible {
