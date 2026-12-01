@@ -255,7 +255,8 @@ export function Page({
   children,
 }: {
   title: string;
-  wide?: boolean;
+  /** `site` is the widest, for the marketing start page. */
+  wide?: boolean | 'site';
   /** Replaces the plain heading. It must contain the page's one `h1`. */
   heading?: ReactNode;
   /** A control in the top right corner, level with the title. */
@@ -267,7 +268,7 @@ export function Page({
     document.title = `${title} · ${app}`;
   }, [title]);
   return (
-    <main className={`mx-auto flex w-full flex-col gap-4 px-4 py-6 ${wide ? 'max-w-3xl' : 'max-w-md'}`}>
+    <main className={`mx-auto flex w-full flex-col gap-4 px-4 py-6 ${wide === 'site' ? 'max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-md'}`}>
       {/* Phone-width pages centre their title; wide pages (staff and website) read from the left. */}
       <div className={action ? 'relative flex min-h-11 flex-col justify-center' : 'contents'}>
         {heading ?? <h1 className={`text-2xl font-bold ${wide ? '' : 'text-center'}`}>{title}</h1>}

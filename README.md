@@ -75,6 +75,26 @@ NODE_ENV=development pnpm --filter @pet/api localities docs/22-launch-localities
 
 `pnpm test` uses the separate `pet_test` database and empties its tables; the tests refuse to run unless the database name ends in `_test`.
 
+## Run everything in Docker
+
+An alternative to `pnpm dev` that needs only Docker. Stop `pnpm dev` first, because both use ports 4000 and 5173 to 5175. Copy `.env.example` to `.env` once, then:
+
+```bash
+docker compose up --build -d app-web app-crm website api
+```
+
+This also starts PostgreSQL, and the API applies database migrations as it starts. The apps are at the addresses above. The code is copied into the image, so run the same command again after changing it. `.env` settings such as `AUTO_VERIFY_EMAIL` and `SMTP_*` apply; the database address and upload folder are set by `docker-compose.yml`, and uploads are shared with `uploads/`.
+
+```bash
+docker compose logs -f api app-web app-crm website
+```
+
+```bash
+docker compose stop app-web app-crm website api
+```
+
+The role and locality commands run inside the API container, for example `docker compose exec api pnpm --filter @pet/api role grant someone@example.com MODERATOR`. `docker compose up -d pgadmin` starts pgAdmin at `http://localhost:5050`, with its sign-in in `docker-compose.yml`; add a server there with host `postgres`, port `5432`, and the database user from the same file.
+
 ## Product safety
 
 This platform is not a veterinary service, breeding certification service, animal marketplace or guarantee of compatibility. Owners are responsible for seeking qualified veterinary guidance and complying with applicable laws.

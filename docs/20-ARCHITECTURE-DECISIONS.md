@@ -126,6 +126,8 @@ Added 2026-12-01.
 Added 2026-12-01.
 
 - `apps/website` is static, calls no API, links to the owner app at `VITE_APP_URL` (default `http://localhost:5173`), and asks search engines not to index it while the product is a draft.
+- Updated 2026-12-01: the start page has a hero with an example profile drawn as a collar tag, the steps to a first meetup, the kinds of pet, social and breeding side by side, safety points, and common questions, in English. It claims only what is built. The owner pointed to another pet app's site as a reference: its text, images, layout and name are not used, and neither are reviews, user numbers, press, partners, store buttons or paid plans, which this product does not have.
+- The menu goes to How it works, Pets, Safety, and Questions, with Log in and Sign up; the footer repeats it. The start page also shows the app's meetup checklist from the same source (`SAFETY_CHECKLIST`).
 - Draft legal text lives in `packages/types` and is shown by both the owner app and the site.
 - The OpenAPI 3.1 document is `apps/api/src/openapi.ts`. Request bodies come from the Zod schemas. Response data shapes are not described yet. A test fails when documented and served routes differ.
 - `/api/openapi.json` and `/api/docs` exist only when `NODE_ENV=development` or `ENABLE_API_DOCS=true`. Swagger UI can try `GET` requests only.
@@ -340,3 +342,9 @@ Redis is defined in Docker Compose so the approved local topology exists. The AP
 ## ADR-008 Local services
 
 Docker Compose runs PostgreSQL 16 and Redis 7. Published local ports are `54329` and `63799` so they do not collide with other projects. Credentials in the compose file are for local development only.
+
+Updated 2026-12-01:
+
+- Compose can also run `api` (4000), `app-web` (5173), `app-crm` (5174), and `website` (5175), plus pgAdmin (5050). The four apps share one development image, `containers/node/22/Dockerfile`, with the code copied in. This is not a production image; hosting stays open.
+- Every port is published on `127.0.0.1` only, because the development API serves the email outbox and may skip email verification.
+- `API_PROXY_TARGET` tells the owner and moderator dev servers where the API is. Unset, it is `http://127.0.0.1:4000`.

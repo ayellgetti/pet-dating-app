@@ -3,7 +3,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 // The browser talks to one origin, so the session cookie and the API's Origin check work unchanged.
-const proxy = { '/api': 'http://127.0.0.1:4000' };
+// Set in Docker, where the API runs in its own container.
+const proxy = { '/api': process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:4000' };
 
 export default defineConfig({
   plugins: [
