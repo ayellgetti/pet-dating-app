@@ -2,6 +2,7 @@ import { words } from '@pet/client';
 import { Alert } from '@pet/ui';
 import { when } from '../session';
 import { PagedList } from './Paged';
+import { cell, Table } from './Table';
 
 type Request = { id: string; email: string; status: string; requestedAt: string };
 
@@ -28,32 +29,17 @@ export function DeletionRequests() {
       }
     >
       {(requests) => (
-        // Scrolls sideways on narrow screens; focusable so the keyboard can scroll it too.
-        <div className="overflow-x-auto rounded-2xl bg-surface shadow-soft" tabIndex={0} role="region" aria-label="Waiting requests">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Accounts waiting to be deleted, longest waiting first</caption>
-            <thead>
-              <tr>
-                {['Asked', 'Waiting', 'Email', 'Account'].map((heading) => (
-                  <th key={heading} scope="col" className="p-2">
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((r) => (
-                <tr key={r.id} className="border-t border-border align-top">
-                  <td className="whitespace-nowrap p-2">{when(r.requestedAt)}</td>
-                  <td className="whitespace-nowrap p-2">{waiting(r.requestedAt)}</td>
-                  {/* A minimum width keeps this from wrapping one letter per line; the table scrolls instead. */}
-                  <td className="min-w-64 break-words p-2">{r.email}</td>
-                  <td className="p-2">{words(r.status)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table label="Waiting requests" caption="Accounts waiting to be deleted, longest waiting first" headings={['Asked', 'Waiting', 'Email', 'Account']}>
+          {requests.map((r) => (
+            <tr key={r.id} className="align-top">
+              <td className={`${cell} whitespace-nowrap`}>{when(r.requestedAt)}</td>
+              <td className={`${cell} whitespace-nowrap`}>{waiting(r.requestedAt)}</td>
+              {/* A minimum width keeps this from wrapping one letter per line; the table scrolls instead. */}
+              <td className={`${cell} min-w-64 break-words`}>{r.email}</td>
+              <td className={cell}>{words(r.status)}</td>
+            </tr>
+          ))}
+        </Table>
       )}
     </PagedList>
   );

@@ -9,6 +9,7 @@ import {
   mediaDecisionSchema,
   meetupFeedbackSchema,
   meetupQuerySchema,
+  overviewQuerySchema,
   pageQuerySchema,
   proposeMeetupSchema,
   reactionSchema,
@@ -113,6 +114,7 @@ const OPERATIONS: Record<string, Operation> = {
   'get /admin/media/{id}/file': { summary: 'View a photo (audited)', access: 'moderator', image: true },
   'post /admin/media/{id}/decision': { summary: 'Approve or reject a photo', access: 'moderator', body: mediaDecisionSchema },
   'get /admin/deletion-requests': { summary: 'Accounts waiting to be deleted (audited)', access: 'administrator', query: pageQuerySchema },
+  'get /admin/overview': { summary: 'Dashboard counts', access: 'administrator', query: overviewQuerySchema },
   'get /admin/audit-logs': { summary: 'Audit log', access: 'administrator', query: pageQuerySchema },
 };
 

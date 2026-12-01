@@ -33,7 +33,7 @@ function Review({ item, onDecided }: { item: Waiting; onDecided: (message: strin
   const failure = approve.error ?? reject.failure;
   return (
     <div className="flex flex-col gap-3">
-      <img src={`/api/admin/media/${item.id}/file`} alt={`Waiting ${words(item.kind).toLowerCase()} from owner ${shortId(item.ownerId)}`} className="max-h-96 self-start rounded-2xl" />
+      <img src={`/api/admin/media/${item.id}/file`} alt={`Waiting ${words(item.kind).toLowerCase()} from owner ${shortId(item.ownerId)}`} className="max-h-96 max-w-full self-start rounded-2xl" />
       <Button onClick={() => approve.mutate()} loading={approve.isPending} disabled={reject.pending}>
         Approve
       </Button>
@@ -73,7 +73,7 @@ export function Media() {
       }
     >
       {(items) => (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (
             <li key={item.id} className="flex flex-col gap-3 rounded-2xl bg-surface shadow-soft p-4">
               <p>

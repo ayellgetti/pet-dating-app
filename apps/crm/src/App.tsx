@@ -1,27 +1,15 @@
-import { api, Loaded, setSession, useOnline } from '@pet/client';
-import { Alert, Button, Page } from '@pet/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Loaded, useOnline } from '@pet/client';
+import { Alert, Page } from '@pet/ui';
 import type { ReactNode } from 'react';
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Layout, SignOut } from './Layout';
 import { Audit } from './pages/Audit';
+import { Dashboard } from './pages/Dashboard';
 import { DeletionRequests } from './pages/DeletionRequests';
 import { Login } from './pages/Login';
 import { Media } from './pages/Media';
 import { ReportDetail, Reports } from './pages/Reports';
 import { isAdmin, isModerator, useMe, type Staff } from './session';
-
-function SignOut() {
-  const client = useQueryClient();
-  const signOut = useMutation({ mutationFn: () => api('/auth/logout', {}), onSuccess: () => setSession(client, null) });
-  return (
-    <>
-      <Button variant="secondary" onClick={() => signOut.mutate()} loading={signOut.isPending}>
-        Sign out
-      </Button>
-      {signOut.error && <Alert tone="error">{signOut.error.message}</Alert>}
-    </>
-  );
-}
 
 function RequireStaff({ allow, children }: { allow: (me: Staff) => boolean; children: ReactNode }) {
   const me = useMe();
@@ -46,38 +34,19 @@ function RequireStaff({ allow, children }: { allow: (me: Staff) => boolean; chil
 export function App() {
   const online = useOnline();
   const me = useMe().data;
-  const links = me && isModerator(me) ? [['/reports', 'Reports'], ['/media', 'Photos'], ...(isAdmin(me) ? [['/deletion-requests', 'Deletion requests'], ['/audit', 'Audit log']] : [])] : [];
   const moderator = (page: ReactNode) => <RequireStaff allow={isModerator}>{page}</RequireStaff>;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex flex-wrap items-center gap-4 border-b border-border bg-surface px-4 py-3">
-        <Link to="/" className="text-lg font-bold text-primary">
-          PET Moderation
-        </Link>
-        {links.length > 0 && (
-          <nav aria-label="Main" className="flex flex-wrap gap-2">
-            {links.map(([to, label]) => (
-              <NavLink key={to} to={to!} className={({ isActive }) => `flex min-h-11 items-center whitespace-nowrap px-2 ${isActive ? 'font-bold text-primary underline' : ''}`}>
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
-        {links.length > 0 && (
-          <span className="ml-auto flex items-center gap-3">
-            <span className="text-sm text-muted">{me!.email}</span>
-            <SignOut />
-          </span>
-        )}
-      </header>
+    <Layout me={me}>
       {!online && (
         <p role="status" className="bg-accent px-4 py-2 text-center font-medium">
           You are offline. Changes will fail until you reconnect.
         </p>
       )}
       <Routes>
-        <Route path="/" element={<Navigate to="/reports" replace />} />
+        {/* An administrator starts on the dashboard, a moderator on the queue. */}
+        <Route path="/" element={moderator(<Navigate to={me && isAdmin(me) ? '/dashboard' : '/reports'} replace />)} />
+        <Route path="/dashboard" element={<RequireStaff allow={isAdmin}><Dashboard /></RequireStaff>} />
         <Route path="/login" element={<Login />} />
         <Route path="/reports" element={moderator(<Reports />)} />
         <Route path="/reports/:reportId" element={moderator(<ReportDetail />)} />
@@ -95,6 +64,6 @@ export function App() {
           }
         />
       </Routes>
-    </div>
+    </Layout>
   );
 }

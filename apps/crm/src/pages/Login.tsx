@@ -15,7 +15,7 @@ export function Login() {
     onSuccess: (user) => setSession(client, user),
   });
 
-  if (me.data) return <Navigate to="/reports" replace />;
+  if (me.data) return <Navigate to="/" replace />;
 
   return (
     <Page title="Staff sign in">
