@@ -1,0 +1,11 @@
+# Secrets, and files built for the host machine, stay out of the image.
+.env
+.git
+.claude
+**/node_modules
+**/dist
+**/dev-dist
+**/.vite
+**/.turbo
+apps/api/src/generated
+uploads

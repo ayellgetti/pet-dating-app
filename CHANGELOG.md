@@ -50,6 +50,7 @@ All notable project changes should be recorded here.
 - 2026-12-01: Redesigned to the owner's reference: welcome, log in and sign up (password reveal and repeat), a two-column discovery grid, full-screen pet profiles, own profile view and edit screens, a match list with latest messages and search, flatter notifications, a new chat writing bar, relative times, and a filter icon in the header. "Sign in" now reads "Log in". The website's opening section matches.
 - 2026-12-01: `GET /api/matches` adds `lastMessage`, and `GET /api/notifications` adds `petPhotoId`.
 - 2026-12-01: `AUTO_VERIFY_EMAIL=true` lets new accounts log in without email verification, in development only.
+- 2026-12-01: `docker compose` can run the API, owner app, moderator app, and website for local development.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

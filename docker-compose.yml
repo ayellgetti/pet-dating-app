@@ -1,19 +1,106 @@
 # Local development only. These credentials are not used anywhere else.
+# Every port is published on 127.0.0.1, so nothing is reachable from other machines.
+
+# The code is copied into the image: run `docker compose up --build` again after changing it.
+x-app: &app
+  build:
+    context: .
+    dockerfile: containers/node/22/Dockerfile
+  restart: unless-stopped
+  init: true
+
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: pet
       POSTGRES_PASSWORD: pet_local_only
       POSTGRES_DB: pet_dev
     ports:
-      - "127.0.0.1:54329:5432"
+      - '127.0.0.1:54329:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      # Over TCP, so the temporary server of a first start does not count as ready.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U pet -d pet_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Part of the approved local setup (doc 20, ADR-008). The API does not use it yet.
   redis:
-    image: redis:7
+    image: redis:7-alpine
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:63799:6379"
+      - '127.0.0.1:63799:6379'
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - '127.0.0.1:5050:80'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: sh -c 'pnpm --filter @pet/api exec prisma migrate deploy && exec pnpm --filter @pet/api dev'
+    # Settings such as AUTO_VERIFY_EMAIL and SMTP_* come from .env; the lines below replace its host-only values.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://pet:pet_local_only@postgres:5432/pet_dev
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - '127.0.0.1:4000:4000'
+    volumes:
+      # Shared with `pnpm dev`, which uses the same database.
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app-web:
+    <<: *app
+    command: pnpm --filter @pet/web dev --host 0.0.0.0
+    environment:
+      API_PROXY_TARGET: http://api:4000
+    ports:
+      - '127.0.0.1:5173:5173'
+    depends_on:
+      api:
+        condition: service_healthy
+
+  app-crm:
+    <<: *app
+    command: pnpm --filter @pet/crm dev --host 0.0.0.0
+    environment:
+      API_PROXY_TARGET: http://api:4000
+    ports:
+      - '127.0.0.1:5174:5174'
+    depends_on:
+      api:
+        condition: service_healthy
+
+  website:
+    <<: *app
+    command: pnpm --filter @pet/website dev --host 0.0.0.0
+    ports:
+      - '127.0.0.1:5175:5175'
+
 volumes:
   pgdata:
