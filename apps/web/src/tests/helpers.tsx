@@ -35,6 +35,8 @@ export const owner: Me = {
 };
 
 type Reply = { status: number; body?: unknown };
+/** A fixed reply, or one worked out from what was sent. */
+type Route = Reply | ((body: Record<string, unknown>) => Reply);
 export const ok = (data: unknown, meta?: unknown): Reply => ({ status: 200, body: { data, meta } });
 export const fail = (status: number, code: string, message: string): Reply => ({ status, body: { error: { code, message } } });
 export const signedIn = (changes: Partial<Me> = {}) => ({ '/api/me': ok({ ...owner, ...changes }) });
@@ -43,17 +45,18 @@ export const signedIn = (changes: Partial<Me> = {}) => ({ '/api/me': ok({ ...own
  * Renders the app over a fake API, including the session: signing in or out changes what /me answers.
  * Routes are keyed by URL, or by "METHOD URL" where the method matters. Returns the writes made.
  */
-export function open(path: string, routes: Record<string, Reply> = {}) {
+export function open(path: string, routes: Record<string, Route> = {}) {
   const sent: { method: string; path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const method = init.method ?? 'GET';
     if (method !== 'GET') {
       sent.push({ method, path: url, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body });
     }
-    const reply =
+    const route =
       routes[`${method} ${url}`] ??
       routes[url] ??
       (url === '/api/me' ? fail(401, 'UNAUTHENTICATED', 'Please sign in.') : fail(404, 'NOT_FOUND', 'Not found.'));
+    const reply = typeof route === 'function' ? route(typeof init.body === 'string' ? JSON.parse(init.body) : init.body) : route;
     // Status 0 stands for a request that never reached the server.
     if (reply.status === 0) throw new TypeError('network down');
     if (url === '/api/auth/login' && reply.status === 200) routes['/api/me'] = reply;

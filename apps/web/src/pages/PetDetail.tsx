@@ -2,7 +2,7 @@ import { Loaded, api, useForm, words } from '@pet/client';
 import { BREEDING_NOTICE, breedingIntentSchema, DISCOVERY_NOTICE, socialIntentSchema, updatePetSchema } from '@pet/types';
 import { Alert, Button, Card, Checkbox, Page, SelectField } from '@pet/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
 import { Photos } from '../Photos';
 import { canEdit, type Me } from '../session';
@@ -34,7 +34,7 @@ function DetailsForm({ pet, disabled }: { pet: Pet; disabled: boolean }) {
             name="status"
             defaultValue={pet.status}
             options={{ HIDDEN: 'Hidden: only you', PAUSED: 'Paused: not offered for discovery', ACTIVE: 'Active' }}
-            hint="Other owners cannot browse pets yet."
+            hint="Only active pets appear in discovery."
           />
           <PetFields species={pet.species} pet={pet} errors={form.errors} />
           {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
@@ -73,7 +73,7 @@ function SocialCard({ pet, disabled }: { pet: Pet; disabled: boolean }) {
         {current && !current.discoveryEnabled && 'Chosen, with discovery turned off.'}
       </p>
       <p className="text-sm text-muted">
-        Discovery also needs your location on your profile. The screen for browsing other pets is not built yet.
+        Discovery also needs your location on your profile. <Link className="underline" to="/discover">Discover pets</Link>
       </p>
       {offered ? (
         <Button disabled={disabled} loading={turnOff.isPending} onClick={() => turnOff.mutate()}>

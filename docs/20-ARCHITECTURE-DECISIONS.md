@@ -103,11 +103,11 @@ Added 2026-12-01.
 - The legal pages in the app are development drafts and are labelled as drafts.
 - The name, icon, and palette are provisional.
 - Vite 7, Vitest 3, and ESLint 9 are used so Node.js 20 remains supported.
-- Navigation lists only built screens: Home, My pets, Profile, Safety. It sits at the bottom on narrow screens.
+- Navigation lists only built screens (extended in ADR-019). It sits at the bottom on narrow screens.
 - Destructive actions confirm with the browser's own dialog.
 - Cached data is dropped whenever the signed-in person changes.
-- `/owners/:id` shows another owner's public profile with report and block. Nothing in the app links to other owners yet, because discovery is Phase 2.
-- Reporting a pet has no screen until a public pet view exists.
+- `/owners/:id` shows another owner's public profile with report and block. Discovery cards link to it when the owner's name is shown.
+- Pets are reported from discovery and saved cards (ADR-019).
 
 ## ADR-013 Staff app as built
 
@@ -203,6 +203,18 @@ Added 2026-12-01.
 - No realtime transport: clients ask again for the newest page. Realtime remains open.
 - Staff have no route to messages. The controlled, audited escalation in doc 04 is not built, so a report about chat carries only what the reporter writes.
 - Messages are stored as plain text and kept after unmatch until a retention rule exists. New messages create no notification.
+
+## ADR-019 Discovery, match, and chat screens as built
+
+Added 2026-12-01.
+
+- Navigation is Discover, Matches, My pets, Profile, and Safety. The app name leads home. Messages live inside a match, and there is no separate notifications screen: unread matches are marked in the list.
+- Discovery is a card list with visible Like, Pass, and Save buttons and no swipe gestures. Cards always state the Social intent and show distance as a range.
+- Every other-owner card offers report and block; the chat adds unmatch. Blocking, unmatching, and deleting confirm with the browser's dialog.
+- The chat asks for new messages every 5 seconds while it is open and the page is visible. Realtime transport remains open.
+- Cached details of other people and their messages are dropped on leaving the screen.
+- A card states only that the owner's email is verified.
+- Only the newest page of notifications is checked for the new-match mark.
 
 ## ADR-004 Pets, media, and intents
 
