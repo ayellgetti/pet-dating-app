@@ -216,6 +216,7 @@ Added 2026-12-01.
 - Cached details of other people and their messages are dropped on leaving the screen.
 - A card states only that the owner's email is verified.
 - Only the newest page of notifications is checked for the new-match mark.
+- Updated 2026-12-01: a like that completes a match opens `/matches/:matchId/matched`. Filters are a modal sheet that changes nothing until applied. In a chat, report, unmatch, and block are in a menu in its header, and on phones the writing bar replaces the bottom navigation. The chat follows new messages unless the reader has scrolled up.
 
 ## ADR-020 Meetups
 

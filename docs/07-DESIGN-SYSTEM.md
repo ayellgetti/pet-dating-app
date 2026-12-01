@@ -125,11 +125,13 @@ Only fonts already on the device are used: Avenir Next on Apple devices, otherwi
 | Welcome panel | Pink gradient, white paw circle, headline, on sign-in and sign-up |
 | Pet card | 4:5 photo, name, Social badge, and distance over a dark shade; facts, trait chips, bio, owner; Pass, Save, Like; block and report |
 | No photo | Pink gradient with a paw and "No photo yet" |
-| Match banner | Soft pink panel, heart circle, "It is a match with …", button to chat |
+| Match screen | Both pets' round pictures overlapping with a heart, "It is a match with …!", Send a message, Keep looking, safety line. Shown to the owner whose like completed the match |
+| Filter screen | Sheet from the bottom over a dimmed page (modal dialog): close, title, Clear; location with a change link; distance slider with three stops; choices as pills (filled when chosen); fixed Apply button. Opened by a round filter icon in the top right corner of Discover, level with the title, with a badge for how many are in use |
 | List (matches, notifications) | One white block with dividers; round avatar or icon; pink pill for what is new |
-| Chat bubble | Own: pink, right. Other: white, left. Each says who for screen readers |
+| Chat screen | Back arrow, pet picture, title, owner and "Social match", three-dot menu with Report, Unmatch, Block; safety line; meetup bar; writing bar fixed to the bottom on phones, with a pill field and round send button. The bottom navigation and footer are hidden on phones |
+| Chat bubble | Own: pink, right. Other: light grey (`line`), left. Time under each. Each says who for screen readers |
 
-Still to design: tabs, dialogs, drawers, toasts, loading skeletons, subscription and ad cards.
+Still to design: tabs, toasts, loading skeletons, subscription and ad cards.
 
 ## 8. Component states
 
@@ -142,7 +144,7 @@ Every interactive component should define default, hover, focus, active, disable
 
 ## 9. Iconography and imagery
 
-- One family: hand-drawn line icons on a 24px grid, 1.8px stroke, in `apps/web/src/icons.tsx`: compass, chat, paw, person, shield, bell, heart, cross, bookmark, calendar.
+- One family: hand-drawn line icons on a 24px grid, 1.8px stroke, in `apps/web/src/icons.tsx`: compass, chat, paw, person, shield, bell, heart, cross, bookmark, back, send, dots, sliders, calendar.
 - Icons are decorative (`aria-hidden`). A visible or screen-reader label always carries the meaning.
 - Use real, licensed or user-uploaded pet images. None are bundled.
 - Provide fallback images and meaningful alt text.

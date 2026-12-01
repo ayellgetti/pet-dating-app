@@ -344,7 +344,7 @@ export function ChatMeetup({ matchId }: { matchId: string }) {
   if (!meetups.data) return null;
   const next = meetups.data.find((m) => !m.past && (m.status === 'PROPOSED' || m.status === 'CONFIRMED'));
   return (
-    <p className="rounded-2xl border border-secondary p-4">
+    <p className="rounded-2xl bg-primary-soft p-3 text-center text-sm">
       {next ? (
         <>
           Meetup {new Date(next.startsAt).toLocaleString()}: {standing(next)}.{' '}

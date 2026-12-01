@@ -7,6 +7,15 @@ import { afterEach, vi } from 'vitest';
 import { App } from '../App';
 import { type Me } from '../session';
 
+// The test browser has no modal dialogs. These stand in for opening and closing one.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+  this.dispatchEvent(new Event('close'));
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

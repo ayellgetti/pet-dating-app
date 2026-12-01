@@ -52,6 +52,10 @@ export const Bell = icon(
 export const Heart = icon(<path d="M12 20S3.5 15 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8C20.5 15 12 20 12 20z" />);
 export const Cross = icon(<path d="M6 6l12 12M18 6 6 18" />);
 export const Bookmark = icon(<path d="M6 4h12v17l-6-4-6 4z" />);
+export const Back = icon(<path d="M15 5l-7 7 7 7" />);
+export const Send = icon(<path d="M4 12 20 4l-5 16-3-7z" />);
+export const Dots = icon(<path d="M12 5h.01M12 12h.01M12 19h.01" />);
+export const Sliders = icon(<path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" />);
 export const Calendar = icon(
   <>
     <rect x="4" y="5" width="16" height="16" rx="2" />

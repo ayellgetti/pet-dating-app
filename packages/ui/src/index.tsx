@@ -193,7 +193,21 @@ export function LegalDraft({ title, version, points }: { title: string; version:
 }
 
 /** One page: a single main landmark with one heading, which also names the browser tab. */
-export function Page({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
+export function Page({
+  title,
+  wide,
+  heading,
+  action,
+  children,
+}: {
+  title: string;
+  wide?: boolean;
+  /** Replaces the plain heading. It must contain the page's one `h1`. */
+  heading?: ReactNode;
+  /** A control in the top right corner, level with the title. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const app = document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content ?? 'PET Dating App';
     document.title = `${title} · ${app}`;
@@ -201,7 +215,10 @@ export function Page({ title, wide, children }: { title: string; wide?: boolean;
   return (
     <main className={`mx-auto flex w-full flex-col gap-4 px-4 py-6 ${wide ? 'max-w-3xl' : 'max-w-md'}`}>
       {/* Phone-width pages centre their title; wide pages (staff and website) read from the left. */}
-      <h1 className={`text-2xl font-bold ${wide ? '' : 'text-center'}`}>{title}</h1>
+      <div className={action ? 'relative flex min-h-11 flex-col justify-center' : 'contents'}>
+        {heading ?? <h1 className={`text-2xl font-bold ${wide ? '' : 'text-center'}`}>{title}</h1>}
+        {action && <div className="absolute right-0">{action}</div>}
+      </div>
       {children}
     </main>
   );
