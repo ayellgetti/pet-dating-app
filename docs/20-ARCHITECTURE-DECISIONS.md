@@ -301,6 +301,14 @@ Added 2026-12-01.
 - Computed when asked. Nothing is cached or stored, which will need an index or a daily summary if the tables grow large.
 - The chart is drawn in the app. No chart library was added.
 
+## ADR-027 Changing a password, and staff notifications
+
+Added 2026-12-01.
+
+- `POST /api/me/password` is for any signed-in account and needs the current password. The new one follows the sign-up rule and must differ. It ends every session, starts a fresh one for the device that asked, cancels unused reset links, writes `account.password_changed` to the audit log, and emails the owner without any password. Limited to 10 a minute per address. The moderator app offers it; the owner app has no screen for it yet.
+- `GET /api/admin/notifications` is for moderators and administrators. It gives counts and the newest five of: reports still `NEW`, photos waiting, and, for administrators only, deletion requests. Filters match the queues. It returns ids, dates, and the report category or photo kind, so it is not audited.
+- Nothing is stored or marked as read: an entry goes when the work is done. Deletion requests stay, since nothing deletes them yet. The app asks again each minute.
+
 ## ADR-004 Pets, media, and intents
 
 Initial species values are domestic and configurable in `packages/types`: dog, cat, bird, rabbit, fish, small mammal, and reptile. They are not a claim that every species is legally appropriate in every Indian state.

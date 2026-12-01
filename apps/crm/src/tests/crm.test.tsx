@@ -17,13 +17,18 @@ const fail = (status: number, code: string, message: string): Reply => ({ status
 const staff = (roles: string[]) => ok({ id: 'aaaaaaaa-1', email: 'mod@example.test', displayName: 'Mod', status: 'ACTIVE', roles });
 const moderator = { '/api/me': staff(['MODERATOR']) };
 
+const NOTICES = '/api/admin/notifications';
+/** What was requested, apart from the header's notifications. */
+const pageCalls = (calls: { url: string }[]) => calls.map((c) => c.url).filter((url) => url !== NOTICES);
+
 /** Renders the app over a fake API. Returns every request made, in order. */
 function open(path: string, routes: Record<string, Reply>) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const method = init.method ?? 'GET';
     calls.push({ method, url, ...(init.body ? { body: JSON.parse(init.body as string) } : {}) });
-    const reply = routes[`${method} ${url}`] ?? routes[url] ?? fail(401, 'UNAUTHENTICATED', 'Please sign in.');
+    const quiet = url === NOTICES ? ok({ waiting: { reports: 0, photos: 0, deletionRequests: null }, items: [] }) : undefined;
+    const reply = routes[`${method} ${url}`] ?? routes[url] ?? quiet ?? fail(401, 'UNAUTHENTICATED', 'Please sign in.');
     return new Response(reply.status === 204 ? null : JSON.stringify(reply.body), { status: reply.status });
   });
   render(
@@ -100,10 +105,9 @@ describe('layout', () => {
     expect(links('Manage')).toEqual(['Dashboard', 'Reports', 'Photos']);
     expect(links('Administration')).toEqual(['Deletion requests', 'Audit log']);
     expect(menu().getByRole('link', { name: 'Reports' }).getAttribute('aria-current')).toBe('page');
-    const account = screen.getByRole('group', { name: 'Signed in' });
+    const account = screen.getByRole('button', { name: /Account menu/ });
     expect(account.textContent).toContain('Mod');
     expect(account.textContent).toContain('Administrator');
-    expect(within(account).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
   test('a moderator has no dashboard and no administration group', async () => {
@@ -112,7 +116,7 @@ describe('layout', () => {
     await screen.findByText('No reports here.');
     expect(links('Manage')).toEqual(['Reports', 'Photos']);
     expect(menu().queryByRole('list', { name: 'Administration' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'Signed in' }).textContent).toContain('Moderator');
+    expect(screen.getByRole('button', { name: /Account menu/ }).textContent).toContain('Moderator');
   });
 
   test('the phone menu opens, and closes on Escape or after a choice', async () => {
@@ -247,7 +251,7 @@ describe('deletion requests', () => {
     const { calls } = open('/deletion-requests', moderator);
     expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Deletion requests' })).toBeNull();
-    expect(calls.map((c) => c.url)).toEqual(['/api/me']);
+    expect(pageCalls(calls)).toEqual(['/api/me']);
   });
 });
 
@@ -437,6 +441,120 @@ describe('dashboard', () => {
   test('is for administrators: a moderator sees no access and nothing is requested', async () => {
     const { calls } = open('/dashboard', moderator);
     expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
-    expect(calls.map((c) => c.url)).toEqual(['/api/me']);
+    expect(pageCalls(calls)).toEqual(['/api/me']);
+  });
+});
+
+describe('header drop-downs', () => {
+  const queue = { ...moderator, '/api/admin/reports': ok([]) };
+  const notices = ok({
+    waiting: { reports: 2, photos: 1, deletionRequests: 1 },
+    items: [
+      { kind: 'REPORT', id: reportId, detail: 'HARASSMENT', createdAt: '2026-12-01T10:00:00Z' },
+      { kind: 'PHOTO', id: 'p', detail: 'AVATAR', createdAt: '2026-12-01T09:00:00Z' },
+      { kind: 'DELETION_REQUEST', id: 'd', detail: null, createdAt: '2026-12-01T08:00:00Z' },
+    ],
+  });
+  const bell = () => screen.getByRole('button', { name: /^Notifications/ });
+  const account = () => screen.getByRole('button', { name: /Account menu/ });
+
+  test('the bell says how much waits, and lists the newest with links', async () => {
+    const { user } = open('/reports', { ...queue, [NOTICES]: notices });
+    await screen.findByRole('button', { name: 'Notifications, 4 waiting' });
+    expect(bell().getAttribute('aria-expanded')).toBe('false');
+    await user.click(bell());
+    const panel = within(screen.getByRole('region', { name: 'Notifications' }));
+    expect(panel.getByRole('link', { name: /New report: Harassment/ }).getAttribute('href')).toBe(`/reports/${reportId}`);
+    expect(panel.getByRole('link', { name: /Profile photo to review/ }).getAttribute('href')).toBe('/media');
+    expect(panel.getByRole('link', { name: /Account asked to be deleted/ }).getAttribute('href')).toBe('/deletion-requests');
+    expect(panel.getByRole('link', { name: 'All reports' })).toBeTruthy();
+  });
+
+  test('with nothing waiting it says so, and offers a moderator no deletion list', async () => {
+    const { user } = open('/reports', queue);
+    await user.click(await screen.findByRole('button', { name: 'Notifications, nothing waiting' }));
+    expect(await screen.findByText('Nothing is waiting.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Notifications' })).queryByRole('link', { name: 'Deletion requests' })).toBeNull();
+  });
+
+  test('a drop-down closes on Escape, on a click elsewhere, when the other opens, and after a choice', async () => {
+    const { user } = open('/reports', queue);
+    await screen.findByText('No reports here.');
+    await user.click(bell());
+    await user.keyboard('{Escape}');
+    expect(bell().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(bell());
+    await user.click(bell());
+    await user.click(screen.getByRole('heading', { level: 1 }));
+    expect(bell().getAttribute('aria-expanded')).toBe('false');
+    await user.click(bell());
+    await user.click(account());
+    expect(bell().getAttribute('aria-expanded')).toBe('false');
+    expect(account().getAttribute('aria-expanded')).toBe('true');
+    await user.click(screen.getByRole('link', { name: 'Profile' }));
+    expect(account().getAttribute('aria-expanded')).toBe('false');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your profile' })).toBeTruthy();
+  });
+
+  test('the account drop-down holds profile, change password and sign out', async () => {
+    const { writes, user } = open('/reports', { ...queue, 'POST /api/auth/logout': { status: 204 } });
+    await screen.findByText('No reports here.');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    await user.click(account());
+    const panel = within(screen.getByRole('region', { name: 'Account' }));
+    expect(panel.getByText('mod@example.test')).toBeTruthy();
+    expect(panel.getByRole('link', { name: 'Profile' }).getAttribute('href')).toBe('/profile');
+    expect(panel.getByRole('link', { name: 'Change password' }).getAttribute('href')).toBe('/password');
+    await user.click(panel.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('heading', { name: 'Staff sign in' })).toBeTruthy();
+    expect(writes().map((c) => c.url)).toEqual(['/api/auth/logout']);
+  });
+});
+
+describe('your profile', () => {
+  const renamed = { id: 'aaaaaaaa-1', email: 'mod@example.test', displayName: 'Meena', status: 'ACTIVE', roles: ['MODERATOR'] };
+
+  test('shows who you are, and saves a new name that the header then shows', async () => {
+    const { writes, user } = open('/profile', { ...moderator, 'PATCH /api/me': ok(renamed) });
+    const name = (await screen.findByLabelText('Your name')) as HTMLInputElement;
+    expect(name.value).toBe('Mod');
+    expect(screen.getByRole('main').textContent).toContain('mod@example.test');
+    await user.clear(name);
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(screen.getByText('Enter your name, up to 60 characters.')).toBeTruthy();
+    expect(writes()).toEqual([]);
+    await user.type(name, 'Meena');
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(await screen.findByText('Your name is saved.')).toBeTruthy();
+    expect(writes()[0]).toMatchObject({ method: 'PATCH', body: { displayName: 'Meena' } });
+    expect(screen.getByRole('button', { name: /Account menu/ }).textContent).toContain('Meena');
+  });
+});
+
+describe('change password', () => {
+  const type = async (user: ReturnType<typeof userEvent.setup>, repeated: string) => {
+    await user.type(await screen.findByLabelText('Current password'), 'the-old-password');
+    await user.type(screen.getByLabelText('New password'), 'the-new-password');
+    await user.type(screen.getByLabelText('Repeat new password'), repeated);
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+  };
+
+  test('checks the repeat, sends both passwords, and empties the form', async () => {
+    const { writes, user } = open('/password', { ...moderator, 'POST /api/me/password': ok({}) });
+    await type(user, 'something-else');
+    expect(screen.getByText('The two passwords are not the same.')).toBeTruthy();
+    expect(writes()).toEqual([]);
+    await user.clear(screen.getByLabelText('Repeat new password'));
+    await user.type(screen.getByLabelText('Repeat new password'), 'the-new-password');
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByText(/Your password is changed/)).toBeTruthy();
+    expect(writes()[0]?.body).toEqual({ currentPassword: 'the-old-password', newPassword: 'the-new-password' });
+    expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe('');
+  });
+
+  test('shows why the server refused', async () => {
+    const { user } = open('/password', { ...moderator, 'POST /api/me/password': fail(403, 'INVALID_PASSWORD', 'The current password is incorrect.') });
+    await type(user, 'the-new-password');
+    expect(await screen.findByText('The current password is incorrect.')).toBeTruthy();
   });
 });

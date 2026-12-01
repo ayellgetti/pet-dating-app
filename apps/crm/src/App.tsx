@@ -8,6 +8,8 @@ import { Dashboard } from './pages/Dashboard';
 import { DeletionRequests } from './pages/DeletionRequests';
 import { Login } from './pages/Login';
 import { Media } from './pages/Media';
+import { Password } from './pages/Password';
+import { Profile } from './pages/Profile';
 import { ReportDetail, Reports } from './pages/Reports';
 import { isAdmin, isModerator, useMe, type Staff } from './session';
 
@@ -51,6 +53,8 @@ export function App() {
         <Route path="/reports" element={moderator(<Reports />)} />
         <Route path="/reports/:reportId" element={moderator(<ReportDetail />)} />
         <Route path="/media" element={moderator(<Media />)} />
+        <Route path="/profile" element={moderator(<Profile />)} />
+        <Route path="/password" element={moderator(<Password />)} />
         <Route path="/deletion-requests" element={<RequireStaff allow={isAdmin}><DeletionRequests /></RequireStaff>} />
         <Route path="/audit" element={<RequireStaff allow={isAdmin}><Audit /></RequireStaff>} />
         <Route

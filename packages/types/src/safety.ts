@@ -79,3 +79,17 @@ export type AdminOverview = {
   cities: { city: string; count: number }[];
   waiting: { reports: number; photos: number; deletionRequests: number };
 };
+
+export type StaffNotice = {
+  kind: 'REPORT' | 'PHOTO' | 'DELETION_REQUEST';
+  id: string;
+  /** The report category or the kind of photo. Nothing that identifies a person. */
+  detail: string | null;
+  createdAt: string;
+};
+export type StaffNotifications = {
+  /** `deletionRequests` is null for someone who may not see them. */
+  waiting: { reports: number; photos: number; deletionRequests: number | null };
+  /** The newest few of everything waiting. */
+  items: StaffNotice[];
+};

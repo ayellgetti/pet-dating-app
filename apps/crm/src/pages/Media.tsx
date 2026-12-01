@@ -11,7 +11,10 @@ type Waiting = { id: string; ownerId: string; petId: string | null; kind: string
 /** Mounted only when a moderator asks to see the file, because viewing it is written to the audit log. */
 function Review({ item, onDecided }: { item: Waiting; onDecided: (message: string) => void }) {
   const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: ['media'] });
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ['notifications'] });
+    return client.invalidateQueries({ queryKey: ['media'] });
+  };
   const decide = (body: unknown) => api(`/admin/media/${item.id}/decision`, body);
   const approve = useMutation({
     mutationFn: () => decide({ decision: 'APPROVED' }),
