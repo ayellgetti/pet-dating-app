@@ -382,6 +382,8 @@ model Report {
   targetPetId   String?        @map("target_pet_id") @db.Uuid
   category      ReportCategory
   details       String?
+  /// The reported names and bios as filed (ReportSnapshot in packages/types). Null for platform reports.
+  snapshot      Json?
   status        ReportStatus   @default(NEW)
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")

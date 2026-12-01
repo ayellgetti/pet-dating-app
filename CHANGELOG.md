@@ -38,7 +38,10 @@ All notable project changes should be recorded here.
 - 2026-12-01: In-app notifications for new messages and meetup changes, with a notifications screen and unread count. Cancelled meetups are always reported. `GET /api/notifications` adds `petName`, and `matchId` can be null.
 - 2026-12-01: Database migration `notification_types` (new notification types).
 - 2026-12-01: Fixed a database deadlock that new notifications caused when two matched owners wrote at the same moment (found by tests before release).
+- 2026-12-01: Fixed: a report now hides public profiles and avatars between the two accounts, as it already did in discovery and chat.
 - 2026-12-01: Fixed: only the latest notification of each type is kept per match, so repeated changes cannot bury other notices.
+- 2026-12-01: Fixed: reports keep the reported text as filed, and moderators see it beside the current text. Photos are not kept yet.
+- 2026-12-01: Database migration `report_snapshot` (`reports.snapshot`). Reports filed before it have no copy.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

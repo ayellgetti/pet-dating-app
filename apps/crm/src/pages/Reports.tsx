@@ -1,5 +1,12 @@
 import { api, ApiError, Loaded, orNull, useForm, words } from '@pet/client';
-import { REPORT_STATUSES, REPORT_TRANSITIONS, reportStatusSchema, suspensionSchema, type ReportStatus } from '@pet/types';
+import {
+  REPORT_STATUSES,
+  REPORT_TRANSITIONS,
+  reportStatusSchema,
+  suspensionSchema,
+  type ReportSnapshot,
+  type ReportStatus,
+} from '@pet/types';
 import { Alert, Button, Card, Page, SelectField, TextAreaField, TextField } from '@pet/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -17,6 +24,7 @@ type Summary = {
 };
 type Report = Summary & {
   details: string | null;
+  snapshot: ReportSnapshot | null;
   targetOwner: { id: string; status: string; displayName?: string; bio?: string | null } | null;
   targetPet: { id: string; name: string; species: string; bio: string | null; deletedAt: string | null } | null;
   actions: {
@@ -110,6 +118,28 @@ function StatusForm({ report, reload }: { report: Report; reload: () => unknown 
   );
 }
 
+/** The text as the reporter would have seen it. Anything below it can have been edited since. */
+function AsFiled({ snapshot }: { snapshot: ReportSnapshot | null }) {
+  if (!snapshot) return <p className="text-muted">No copy of the text was saved with this report.</p>;
+  const { owner, pet } = snapshot;
+  return (
+    <section aria-label="As it read when reported">
+      <h3 className="font-semibold">As it read when reported</h3>
+      <p>
+        <strong>Owner:</strong> {owner.displayName}
+        {owner.bio && <span className="block whitespace-pre-line">{owner.bio}</span>}
+      </p>
+      {pet && (
+        <p>
+          <strong>Pet:</strong> {[pet.name, pet.breed].filter(Boolean).join(', ')}
+          {pet.bio && <span className="block whitespace-pre-line">{pet.bio}</span>}
+        </p>
+      )}
+      <p className="text-sm text-muted">Photos are not copied. The owner can change or remove them.</p>
+    </section>
+  );
+}
+
 /** Suspends or restores the reported owner. The API decides who may; a refusal is shown as it comes. */
 function AccountForm({ report, reload }: { report: Report; reload: () => unknown }) {
   const owner = report.targetOwner!;
@@ -179,6 +209,12 @@ export function ReportDetail() {
           </p>
           <Card title="What was reported">
             <p className="whitespace-pre-line">{report.details ?? 'No details were given.'}</p>
+            {report.targetOwner && (
+              <>
+                <AsFiled snapshot={report.snapshot} />
+                <h3 className="font-semibold">As it is now</h3>
+              </>
+            )}
             {report.targetOwner && (
               <p>
                 <strong>Owner:</strong> {report.targetOwner.displayName ?? 'Unknown'} ({shortId(report.targetOwner.id)}), account{' '}

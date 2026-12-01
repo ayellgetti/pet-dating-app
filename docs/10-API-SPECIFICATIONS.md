@@ -75,6 +75,7 @@ Implemented 2026-12-01 (ADR-020), with `GET /meetups` (optional `matchId`), `PAT
 ### Staff
 - `GET /admin/reports`, `GET /admin/reports/:id`, `POST /admin/reports/:id/status`
 - `POST /admin/reports/:id/suspension` (`suspended`, `reason`, optional `evidenceRef`; ADR-021)
+- A report's detail includes `snapshot`, the reported text as filed, or null (ADR-011)
 - `GET /admin/media`, `GET /admin/media/:id/file`, `POST /admin/media/:id/decision`
 - `GET /admin/audit-logs` (administrator only)
 

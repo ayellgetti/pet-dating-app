@@ -60,7 +60,7 @@ Added 2026-12-01.
 - Only a signed-in `ACTIVE` account can view a public profile, and only an `ACTIVE` owner with display on is shown. Hidden and unknown owners both return not found.
 - Editing needs an `ACTIVE` or `RESTRICTED` account. An unverified account cannot edit.
 - A deletion request needs the password, is allowed for pending, active, and restricted accounts, and can be repeated safely. There is no self-service cancel. Suspended accounts cannot sign in, so they need a support route that does not exist yet.
-- Public views are hidden when a block exists in either direction.
+- Public views are hidden when a block or a report exists in either direction (reports added 2026-12-01).
 - Avatar upload comes with media storage in slice 3.
 
 ## ADR-010 Pet profiles and uploads as built
@@ -88,7 +88,8 @@ Added 2026-12-01. Details ADR-005.
 - Staff cannot see or handle reports they filed or are named in, or review their own uploads.
 - Pending media can be approved or rejected. Approved media can later be rejected. Rejection needs a reason and is final.
 - Audited: account activation, deletion requests, role changes, opening a report, report status changes, viewing and deciding media.
-- Not built: warnings, restriction, suspension, and other account actions (`ACTIONED` only records the case outcome), appeals, case assignment, multi-factor sign-in for staff, and shorter staff sessions.
+- A report about an owner or pet keeps a copy of the names, bios, and breed as filed (added 2026-12-01). Moderators see it beside the current text. Photos are not copied, so the owner can still change or delete them. How to keep reported photos is open.
+- Not built: warnings, restriction, and other account actions besides suspension (ADR-021; `ACTIONED` only records the case outcome), appeals, case assignment, multi-factor sign-in for staff, and shorter staff sessions.
 - Reports refuse hard deletion of the accounts and pets they name. Owners can still delete their own media, including rejected files. Retention rules are needed (ADR-006).
 
 ## ADR-012 Owner web app as built
