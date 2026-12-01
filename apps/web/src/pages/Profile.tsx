@@ -5,11 +5,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { EditingNotice } from '../common';
 import { Photos } from '../Photos';
 import { canEdit, type Me, type PublicProfile } from '../session';
+import { LocationField } from './LocationField';
 import { ProfileCard } from './ProfileCard';
 
 const SETTINGS: [name: keyof Me & string, label: string, group: 'privacy' | 'notify'][] = [
   ['profileVisible', 'Show my profile to other signed-in owners', 'privacy'],
-  ['showLocation', 'Show my country, region and area on my profile', 'privacy'],
+  ['showLocation', 'Show my city and area on my profile', 'privacy'],
   ['notifyMatches', 'Tell me about new matches', 'notify'],
   ['notifyMessages', 'Tell me about new messages', 'notify'],
   ['notifyMeetups', 'Tell me about meetup requests', 'notify'],
@@ -30,9 +31,8 @@ function DetailsForm({ me }: { me: Me }) {
     read: (data) => ({
       displayName: data.get('displayName'),
       bio: orNull(data, 'bio'),
-      countryCode: orNull(data, 'countryCode'),
-      region: orNull(data, 'region'),
-      cityOrArea: orNull(data, 'cityOrArea'),
+      // Left out while the list is not on screen, so saving cannot wipe a chosen place.
+      ...(data.has('localityId') ? { localityId: orNull(data, 'localityId') } : {}),
     }),
     ...useSaveMe(),
   });
@@ -42,9 +42,7 @@ function DetailsForm({ me }: { me: Me }) {
         <fieldset disabled={!canEdit(me)} className="flex flex-col gap-4">
           <TextField label="Your name" name="displayName" defaultValue={me.displayName} error={form.errors.displayName} />
           <TextAreaField label="About you (optional)" name="bio" defaultValue={me.bio ?? ''} hint="Others may read this. Do not include your address or phone number." error={form.errors.bio} />
-          <TextField label="Country code (optional)" name="countryCode" defaultValue={me.countryCode ?? ''} maxLength={2} hint="Two letters, such as IN." error={form.errors.countryCode} />
-          <TextField label="Region or state (optional)" name="region" defaultValue={me.region ?? ''} error={form.errors.region} />
-          <TextField label="City or area (optional)" name="cityOrArea" defaultValue={me.cityOrArea ?? ''} hint="An area, never a street address." error={form.errors.cityOrArea} />
+          <LocationField me={me} error={form.errors.localityId} />
           {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
           {form.done && <Alert tone="success">Profile saved.</Alert>}
           <Button type="submit" loading={form.pending}>

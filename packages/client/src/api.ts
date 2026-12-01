@@ -37,9 +37,13 @@ export async function api<T>(path: string, body?: unknown, method = body === und
   return json?.data as T;
 }
 
-export async function apiPage<T>(path: string, cursor?: string) {
-  const query = cursor ? `${path.includes('?') ? '&' : '?'}cursor=${cursor}` : '';
-  const json = await request(path + query, { method: 'GET' });
+/** One page of a cursor-paged list. With `search`, the page is asked for by POST with that body. */
+export async function apiPage<T>(path: string, cursor?: string, search?: object) {
+  const query = cursor && !search ? `${path.includes('?') ? '&' : '?'}cursor=${cursor}` : '';
+  const json = await request(
+    path + query,
+    search ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...search, cursor }) } : { method: 'GET' },
+  );
   return { items: json.data as T[], nextCursor: (json.meta.nextCursor ?? undefined) as string | undefined };
 }
 

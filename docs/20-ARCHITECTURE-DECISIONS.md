@@ -73,7 +73,7 @@ Added 2026-12-01. Details ADR-004.
 - Writing pets or media needs an `ACTIVE` or `RESTRICTED` account.
 - The breeding notice is draft text in `packages/types` and needs legal and veterinary review. A database check keeps breeding `discovery_enabled` false. Acknowledging again does not change an eligibility decision.
 - Uploads are the raw image bytes with an image content type, up to 5 MB: JPEG, PNG, or WebP. They are re-encoded to JPEG at most 2048 pixels on each side.
-- Owners can read their own media in any review state. Other signed-in active accounts can read only the newest approved avatar of a shown profile. Pet photos stay owner-only until a public pet view exists.
+- Owners can read their own media in any review state. Other signed-in active accounts can read only the newest approved avatar of a shown profile. Approved pet photos are also readable through discovery (ADR-016).
 - One avatar waits for review at a time. Owners can delete their own media, which removes the file. Moderators approve or reject media (ADR-011).
 - Optional health or vaccination declarations and per-field privacy are not built.
 
@@ -103,11 +103,11 @@ Added 2026-12-01.
 - The legal pages in the app are development drafts and are labelled as drafts.
 - The name, icon, and palette are provisional.
 - Vite 7, Vitest 3, and ESLint 9 are used so Node.js 20 remains supported.
-- Navigation lists only built screens: Home, My pets, Profile, Safety. It sits at the bottom on narrow screens.
+- Navigation lists only built screens (extended in ADR-019). It sits at the bottom on narrow screens.
 - Destructive actions confirm with the browser's own dialog.
 - Cached data is dropped whenever the signed-in person changes.
-- `/owners/:id` shows another owner's public profile with report and block. Nothing in the app links to other owners yet, because discovery is Phase 2.
-- Reporting a pet has no screen until a public pet view exists.
+- `/owners/:id` shows another owner's public profile with report and block. Discovery cards link to it when the owner's name is shown.
+- Pets are reported from discovery and saved cards (ADR-019).
 
 ## ADR-013 Staff app as built
 
@@ -133,7 +133,15 @@ Added 2026-12-01.
 
 ## ADR-015 Location and distance for discovery
 
-Decided 2026-12-01: option B in `/docs/22-LOCATION-OPTIONS.md`. Not built.
+Decided 2026-12-01: option B in `/docs/22-LOCATION-OPTIONS.md`. Choosing a location is built (Phase 2.1), and discovery uses distance bands (Phase 2.2, ADR-016).
+
+As built:
+
+- `owner_profiles.locality_id` replaced the typed country, region, and city or area. The migration discards the old text.
+- `GET /localities` lists active places without coordinates. Responses describe a chosen place as country, region, city, and locality.
+- Choosing a different place counts toward the limit; choosing the same one or removing it does not. Only the time of each change is kept, for 24 hours.
+- `pnpm --filter @pet/api localities` imports a list, and only rows marked `approve = yes`. Rows marked `no` are switched off. Unapproved rows load only with `NODE_ENV=development` and `--include-unapproved`.
+- The profile screen credits GeoNames when its places are offered.
 
 - Owners choose a locality from a table the server holds. Each locality has one centre point.
 - Distance is calculated between locality centres, stored and compared in metres, and shown only as a band. No response contains coordinates.
@@ -154,6 +162,59 @@ Also decided 2026-12-01 (questions 3 to 6 of the options document):
 The GeoNames postal code file was checked on 2026-12-01 and is not accurate enough for the launch cities. The GeoNames gazetteer, a different file, was checked the same day and is usable as a starting point for a curated list. It has not been adopted yet. OpenStreetMap may be able to fill gaps under conditions listed in section 7 of the options document, pending legal confirmation.
 
 Still open: the data source and its licence, which surrounding towns count as part of each launch city, and legal review of location data.
+
+## ADR-016 Social discovery, version 1
+
+Added 2026-12-01.
+
+- Search is social only. There is no breeding search.
+- The searching account must be `ACTIVE`, and the searching pet must itself be `ACTIVE`, offered for social discovery with the current notice, and its owner must have a location.
+- Another pet appears only if it meets the same pet conditions, its owner is `ACTIVE` with a location, no block exists either way, neither has reported the other (changed in 2.3), the distance band is within the radius, and the searching pet has not already liked, passed, or saved it.
+- Same species only. Species preferences, and therefore cross-species results, are not built.
+- Filters: radius (5, 15, or 50 km), age band, size, activity level, and temperament.
+- Ordering: nearest band first, then pet id. No score and no popularity. Cards list temperament traits shared with the searching pet. The weighted ranking in doc 12 is not built.
+- Cards show approved photos only, the owner's name only for a shown profile, and the area only for a shown profile with location display on. No date of birth, status, coordinates, or breeding information.
+- Offering a pet requires acknowledging the discovery notice, whose wording is a draft. Changing the notice version removes pets from discovery until acknowledged again.
+- Approved pet photos can be read by active accounts that could discover the pet. The radius is not checked for photo requests.
+- Searches are limited to 60 a minute per network address. There is no per-account limit.
+
+## ADR-017 Likes, matches, and notifications
+
+Added 2026-12-01.
+
+- One decision (like, pass, or save) per acting pet, target pet, and social intent. The latest wins and can be taken back until there is a match.
+- A decision needs a target that the same search rules would show. Routes are `POST /pets/:petId/like|pass|save` with `petId` the acting pet and `targetPetId` in the body.
+- A mutual like creates one match for the pair, in one transaction that locks both pets. Database checks keep likes and matches social only and the pair in one order.
+- Once matched, decisions cannot change. An ended match is not revived.
+- A match is visible, to both or neither, only while both owners are active, neither pet is hidden or deleted, and no block or report exists either way. Pausing a pet keeps its matches. Approved photos of a matched pet are readable by the other owner.
+- A new match writes a notification for each owner who has match notifications on. It holds only the match id. Nothing is emailed or pushed.
+- At most 100 likes per account in 24 hours, a provisional limit. Taking a like back does not restore the allowance. Reactions are also rate-limited per network address.
+- Likes are never shown to the other owner before a match.
+
+## ADR-018 Match chat and unmatch
+
+Added 2026-12-01.
+
+- A match is its own conversation. Messages reference the match, and its two owners are the participants. The separate `conversations` and `conversation_participants` tables proposed in doc 09 are not created, and the routes are under `/matches/:matchId` in place of `/conversations`.
+- Text only, 1 to 2000 characters. No editing, deleting, attachments, read receipts, or typing indicators.
+- Reading and sending need an `ACTIVE` account and a visible match (ADR-017), so a block, report, suspension, or hidden or deleted pet closes the chat to both. Lifting a block restores the history. A paused pet keeps its chat.
+- Either owner can unmatch, from any signed-in account, even when the match is already hidden. It is final.
+- At most 30 messages per account in any minute, a provisional limit, plus a limit per network address.
+- No realtime transport: clients ask again for the newest page. Realtime remains open.
+- Staff have no route to messages. The controlled, audited escalation in doc 04 is not built, so a report about chat carries only what the reporter writes.
+- Messages are stored as plain text and kept after unmatch until a retention rule exists. New messages create no notification.
+
+## ADR-019 Discovery, match, and chat screens as built
+
+Added 2026-12-01.
+
+- Navigation is Discover, Matches, My pets, Profile, and Safety. The app name leads home. Messages live inside a match, and there is no separate notifications screen: unread matches are marked in the list.
+- Discovery is a card list with visible Like, Pass, and Save buttons and no swipe gestures. Cards always state the Social intent and show distance as a range.
+- Every other-owner card offers report and block; the chat adds unmatch. Blocking, unmatching, and deleting confirm with the browser's dialog.
+- The chat asks for new messages every 5 seconds while it is open and the page is visible. Realtime transport remains open.
+- Cached details of other people and their messages are dropped on leaving the screen.
+- A card states only that the owner's email is verified.
+- Only the newest page of notifications is checked for the new-match mark.
 
 ## ADR-004 Pets, media, and intents
 

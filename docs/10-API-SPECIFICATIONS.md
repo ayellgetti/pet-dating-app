@@ -22,7 +22,7 @@ Handled through the selected auth provider:
 
 Implemented 2026-12-01. `GET /me` and `PATCH /me` return the account, its settings, `visibleToOthers`, and `publicPreview`. `PATCH /me` accepts `displayName`, `bio`, `countryCode`, `region`, `cityOrArea`, `preferredLanguage`, `profileVisible`, `showLocation`, `notifyMatches`, `notifyMessages`, `notifyMeetups`, and `marketingEmails`, and rejects other fields. Access rules are in `/docs/20-ARCHITECTURE-DECISIONS.md`, ADR-009.
 
-Planned for Phase 2 (ADR-015): a locality lookup, and `localityId` in place of `cityOrArea` on `PATCH /me`. Discovery returns distance bands, never coordinates or exact distances.
+Changed 2026-12-01 (ADR-015): `GET /localities` lists places. `PATCH /me` takes `localityId` (or null) and no longer accepts `countryCode`, `region`, or `cityOrArea`; a fourth change in 24 hours returns `429 LOCATION_CHANGE_LIMIT`. `GET /me` returns `localityId` and `location`; a public profile with location display on includes `countryCode`, `region`, `city`, and `locality`. Discovery will return distance bands, never coordinates or exact distances.
 
 ### Pets
 - `GET /pets`
@@ -42,6 +42,12 @@ Implemented 2026-12-01. Uploads send the image bytes as the request body with `C
 - `POST /pets/:petId/like`
 - `POST /pets/:petId/pass`
 - `POST /pets/:petId/save`
+
+Implemented 2026-12-01 (ADR-016): `POST /discovery/search` takes `petId`, optional `radiusKm` (5, 15, or 50), `ageBands`, `sizeClasses`, `activityLevels`, `temperament`, and `cursor`. It returns up to 20 cards with a `distanceBand` and `meta.nextCursor`. `409 PET_NOT_DISCOVERABLE` and `409 LOCATION_REQUIRED` explain what the owner must set first. A social intent that offers a pet now needs `acknowledgeDiscoveryNotice: true`.
+
+Added 2026-12-01 (ADR-017): `POST /pets/:petId/like|pass|save` with `{ "targetPetId" }` returns `{ action, matchId }`; `409 ALREADY_MATCHED` and `429 LIKE_LIMIT` apply. `DELETE /pets/:petId/reactions/:targetPetId` takes a decision back. `GET /pets/:petId/saved`, `GET /matches`, `GET /matches/:matchId`, `GET /notifications`, and `POST /notifications/:id/read`.
+
+Added 2026-12-01 (ADR-018): `POST /matches/:matchId/unmatch`, and `GET` and `POST /matches/:matchId/messages`. A message is `{ id, body, createdAt, mine }`. Sending takes `{ "body" }`; `429 MESSAGE_LIMIT` applies. These replace the proposed `/conversations` routes.
 
 ### Matches
 - `GET /matches`

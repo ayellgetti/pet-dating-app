@@ -1,5 +1,5 @@
 import { createQueryClient, setSession } from '@pet/client';
-import { BREEDING_NOTICE } from '@pet/types';
+import { BREEDING_NOTICE, DISCOVERY_NOTICE } from '@pet/types';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { fail, ok, open, owner, signedIn } from './helpers';
@@ -20,7 +20,7 @@ const pet = {
   temperament: ['CALM'],
   bio: null,
   status: 'HIDDEN',
-  intents: [] as { intent: string; discoveryEnabled: boolean }[],
+  intents: [] as { intent: string; discoveryEnabled: boolean; noticeVersion?: string }[],
   photos: [] as { id: string; moderationStatus: string }[],
 };
 const petRoutes = (changes: Partial<typeof pet> = {}) => ({ ...signedIn(), [`/api/pets/${petId}`]: ok({ ...pet, ...changes }), '/api/pets': ok([pet]) });
@@ -28,15 +28,50 @@ const card = (name: RegExp) => within(screen.getByRole('region', { name }));
 const confirmWith = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer);
 
 describe('profile', () => {
-  test('saving sends trimmed fields, with blank ones as null', async () => {
-    const { sent, user } = open('/profile', { ...signedIn({ bio: 'old' }), 'PATCH /api/me': ok(owner) });
-    await user.clear(await screen.findByLabelText('About you (optional)'));
-    await user.type(screen.getByLabelText('Country code (optional)'), 'in');
+  const places = [
+    { id: otherId, city: 'Pune', name: 'Pune', isCityWide: true, source: 'GeoNames (CC BY 4.0)' },
+    { id: petId, city: 'Pune', name: 'Baner', isCityWide: false, source: 'GeoNames (CC BY 4.0)' },
+  ];
+
+  test('saving sends trimmed fields and the chosen place, with the data credit shown', async () => {
+    const { sent, user } = open('/profile', { ...signedIn({ bio: 'old' }), '/api/localities': ok(places), 'PATCH /api/me': ok(owner) });
+    await user.selectOptions(await screen.findByLabelText('Where are you? (optional)'), 'Pune: Baner');
+    expect(screen.getByRole('option', { name: 'Pune (whole city)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'GeoNames' }).getAttribute('href')).toBe('https://www.geonames.org');
+    await user.clear(screen.getByLabelText('About you (optional)'));
     await user.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(await screen.findByText('Profile saved.')).toBeTruthy();
-    expect(sent).toEqual([
-      { method: 'PATCH', path: '/api/me', body: { displayName: 'Asha', bio: null, countryCode: 'IN', region: null, cityOrArea: null } },
-    ]);
+    expect(sent).toEqual([{ method: 'PATCH', path: '/api/me', body: { displayName: 'Asha', bio: null, localityId: petId } }]);
+  });
+
+  test('if places cannot be loaded, saving leaves the chosen one alone', async () => {
+    const location = { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', locality: 'Baner' };
+    const { sent, user } = open('/profile', { ...signedIn({ localityId: petId, location }), 'PATCH /api/me': ok(owner) });
+    expect(await screen.findByText(/We could not load the list of places/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    await screen.findByText('Profile saved.');
+    expect(sent[0]?.body).toEqual({ displayName: 'Asha', bio: null });
+  });
+
+  test('a retired place stays selected, and an empty list says so', async () => {
+    const location = { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', locality: 'Old Area' };
+    open('/profile', { ...signedIn({ localityId: petId, location }), '/api/localities': ok([]) });
+    const select = (await screen.findByLabelText('Where are you? (optional)')) as HTMLSelectElement;
+    expect(select.value).toBe(petId);
+    expect(screen.getByRole('option', { name: 'Pune: Old Area (no longer offered)' })).toBeTruthy();
+  });
+
+  test('with no places at all the form says so', async () => {
+    open('/profile', { ...signedIn(), '/api/localities': ok([]) });
+    expect(await screen.findByText('No places are available to choose yet.')).toBeTruthy();
+  });
+
+  test('the daily change limit is explained', async () => {
+    const message = 'You can change your location 3 times in 24 hours. Try again later.';
+    const { user } = open('/profile', { ...signedIn(), '/api/localities': ok(places), 'PATCH /api/me': fail(429, 'LOCATION_CHANGE_LIMIT', message) });
+    await user.selectOptions(await screen.findByLabelText('Where are you? (optional)'), 'Pune: Baner');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect(await screen.findByText(message)).toBeTruthy();
   });
 
   test('public display and marketing start unticked and are saved only when the owner ticks them', async () => {
@@ -118,7 +153,7 @@ describe('pets', () => {
   test('social and breeding are separate, and breeding needs the notice', async () => {
     const { sent, user } = open(`/pets/${petId}`, {
       ...petRoutes(),
-      [`PUT /api/pets/${petId}/intents/SOCIAL`]: ok({ ...pet, intents: [{ intent: 'SOCIAL', discoveryEnabled: true }] }),
+      [`PUT /api/pets/${petId}/intents/SOCIAL`]: ok({ ...pet, intents: [{ intent: 'SOCIAL', discoveryEnabled: true, noticeVersion: DISCOVERY_NOTICE.version }] }),
       [`PUT /api/pets/${petId}/intents/BREEDING`]: ok({ ...pet, intents: [{ intent: 'BREEDING', discoveryEnabled: false }] }),
     });
     await screen.findByRole('heading', { name: 'Biscuit' });
@@ -128,14 +163,25 @@ describe('pets', () => {
     expect(sent).toEqual([]);
 
     await user.click(card(/Social/).getByRole('button', { name: 'Offer for social discovery' }));
+    expect(card(/Social/).getByText('Confirm that you have read the notice.')).toBeTruthy();
+    expect(sent).toEqual([]);
+    expect(card(/Social/).getByText(DISCOVERY_NOTICE.text, { exact: false })).toBeTruthy();
+    await user.click(card(/Social/).getByRole('checkbox', { name: /I understand/ }));
+    await user.click(card(/Social/).getByRole('button', { name: 'Offer for social discovery' }));
     await card(/Social/).findByRole('button', { name: 'Turn social discovery off' });
     await user.click(card(/Breeding/).getByRole('checkbox', { name: 'I have read this notice' }));
     await user.click(card(/Breeding/).getByRole('button', { name: 'Record breeding interest' }));
     expect(await screen.findByText(/Review required/)).toBeTruthy();
     expect(sent.map((s) => [s.path.split('/').pop(), s.body])).toEqual([
-      ['SOCIAL', { discoveryEnabled: true }],
+      ['SOCIAL', { discoveryEnabled: true, acknowledgeDiscoveryNotice: true }],
       ['BREEDING', { acknowledgeNotice: true }],
     ]);
+  });
+
+  test('an outdated discovery notice asks to be confirmed again', async () => {
+    open(`/pets/${petId}`, petRoutes({ intents: [{ intent: 'SOCIAL', discoveryEnabled: true, noticeVersion: 'old' }] }));
+    expect(await screen.findByText(/discovery notice has changed/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Offer for social discovery' })).toBeTruthy();
   });
 
   test('deleting asks first and sends nothing when declined', async () => {

@@ -27,11 +27,12 @@ function Home() {
           <li>An account for adults, with a profile you can keep private</li>
           <li>Profiles and photos for your pets, with photos reviewed by a moderator</li>
           <li>Recording what each pet is looking for</li>
+          <li>Finding social pets nearby, matching and chatting</li>
           <li>Blocking and reporting</li>
         </ul>
       </Card>
       <Card title="Not available yet">
-        <p>Finding other pets, matches, messages and meetups.</p>
+        <p>Planning meetups, and anything to do with finding pets for breeding.</p>
       </Card>
       <Card title="Social: playdates and company">
         <p>For friendship, exercise and getting used to other animals. It is not a suggestion to breed.</p>

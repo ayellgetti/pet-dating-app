@@ -1,8 +1,8 @@
 import { Loaded, api, useForm, words } from '@pet/client';
-import { BREEDING_NOTICE, breedingIntentSchema, updatePetSchema } from '@pet/types';
+import { BREEDING_NOTICE, breedingIntentSchema, DISCOVERY_NOTICE, socialIntentSchema, updatePetSchema } from '@pet/types';
 import { Alert, Button, Card, Checkbox, Page, SelectField } from '@pet/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
 import { Photos } from '../Photos';
 import { canEdit, type Me } from '../session';
@@ -34,7 +34,7 @@ function DetailsForm({ pet, disabled }: { pet: Pet; disabled: boolean }) {
             name="status"
             defaultValue={pet.status}
             options={{ HIDDEN: 'Hidden: only you', PAUSED: 'Paused: not offered for discovery', ACTIVE: 'Active' }}
-            hint="Other owners cannot browse pets yet."
+            hint="Only active pets appear in discovery."
           />
           <PetFields species={pet.species} pet={pet} errors={form.errors} />
           {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
@@ -53,20 +53,45 @@ function SocialCard({ pet, disabled }: { pet: Pet; disabled: boolean }) {
   const refresh = usePetRefresh(pet.id);
   const path = `/pets/${pet.id}/intents/SOCIAL`;
   const current = pet.intents.find((i) => i.intent === 'SOCIAL');
-  const save = useMutation({ mutationFn: (discoveryEnabled: boolean) => api<Pet>(path, { discoveryEnabled }, 'PUT'), onSuccess: refresh });
+  const offered = !!current?.discoveryEnabled && current.noticeVersion === DISCOVERY_NOTICE.version;
+  const offer = useForm({
+    schema: socialIntentSchema,
+    read: (data) => ({ discoveryEnabled: true, ...(data.get('acknowledgeDiscoveryNotice') ? { acknowledgeDiscoveryNotice: true } : {}) }),
+    send: (input) => api<Pet>(path, input, 'PUT'),
+    onSuccess: refresh,
+  });
+  const turnOff = useMutation({ mutationFn: () => api<Pet>(path, { discoveryEnabled: false }, 'PUT'), onSuccess: refresh });
   const remove = useMutation({ mutationFn: () => api<Pet>(path, undefined, 'DELETE'), onSuccess: refresh });
-  const failure = save.error ?? remove.error;
+  const failure = offer.failure ?? turnOff.error ?? remove.error;
   return (
     <Card title="Social: playdates and company">
       <p>
         {!current && 'Not chosen.'}
-        {current?.discoveryEnabled && `Chosen. ${pet.name} will be offered for social discovery when it opens.`}
+        {offered && pet.status === 'ACTIVE' && `Offered for social discovery. Owners nearby can see ${pet.name}.`}
+        {offered && pet.status !== 'ACTIVE' && `Offered, but ${pet.name} appears only when visibility is set to Active.`}
+        {current && !offered && current.discoveryEnabled && 'The discovery notice has changed. Confirm it to appear again.'}
         {current && !current.discoveryEnabled && 'Chosen, with discovery turned off.'}
       </p>
-      <p className="text-sm text-muted">Social discovery is not available yet.</p>
-      <Button disabled={disabled} loading={save.isPending} onClick={() => save.mutate(!current?.discoveryEnabled)}>
-        {current?.discoveryEnabled ? 'Turn social discovery off' : 'Offer for social discovery'}
-      </Button>
+      <p className="text-sm text-muted">
+        Discovery also needs your location on your profile. <Link className="underline" to="/discover">Discover pets</Link>
+      </p>
+      {offered ? (
+        <Button disabled={disabled} loading={turnOff.isPending} onClick={() => turnOff.mutate()}>
+          Turn social discovery off
+        </Button>
+      ) : (
+        <form onSubmit={offer.onSubmit} noValidate>
+          <fieldset disabled={disabled} className="flex flex-col gap-3">
+            <Alert tone="info">{DISCOVERY_NOTICE.text}</Alert>
+            <Checkbox name="acknowledgeDiscoveryNotice" error={offer.errors.acknowledgeDiscoveryNotice}>
+              I understand and want to offer {pet.name}
+            </Checkbox>
+            <Button type="submit" loading={offer.pending}>
+              Offer for social discovery
+            </Button>
+          </fieldset>
+        </form>
+      )}
       {current && (
         <Button variant="secondary" disabled={disabled} loading={remove.isPending} onClick={() => remove.mutate()}>
           Remove social intent

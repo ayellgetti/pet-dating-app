@@ -1,10 +1,12 @@
 import { useOnline } from '@pet/client';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { RequireOwner } from './common';
+import { Discover, Saved } from './pages/Discover';
 import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/EmailLinks';
 import { Home } from './pages/Home';
 import { Legal } from './pages/Legal';
 import { Login } from './pages/Login';
+import { Chat, Matches } from './pages/Matches';
 import { NotFound } from './pages/NotFound';
 import { PetDetail } from './pages/PetDetail';
 import { NewPet, Pets } from './pages/Pets';
@@ -13,9 +15,10 @@ import { Register } from './pages/Register';
 import { OwnerProfilePage, Report, Safety } from './pages/Safety';
 import { useMe } from './session';
 
-// Only screens that exist. Discovery, matches and messages join when they are built.
+// Five fit a narrow screen. The app name in the header leads home; messages live inside matches.
 const NAV = [
-  ['/', 'Home'],
+  ['/discover', 'Discover'],
+  ['/matches', 'Matches'],
   ['/pets', 'My pets'],
   ['/profile', 'Profile'],
   ['/safety', 'Safety'],
@@ -39,8 +42,7 @@ export function App() {
             <NavLink
               key={to}
               to={to}
-              end={to === '/'}
-              className={({ isActive }) => `flex min-h-14 flex-1 items-center justify-center px-4 sm:flex-none ${isActive ? 'font-bold text-primary underline' : ''}`}
+              className={({ isActive }) => `flex min-h-14 flex-1 items-center justify-center px-1 text-center text-sm sm:flex-none sm:px-4 sm:text-base ${isActive ? 'font-bold text-primary underline' : ''}`}
             >
               {label}
             </NavLink>
@@ -55,6 +57,10 @@ export function App() {
       <div className="flex-1">
         <Routes>
           <Route path="/" element={<RequireOwner>{(me) => <Home me={me} />}</RequireOwner>} />
+          <Route path="/discover" element={<RequireOwner>{(me) => <Discover me={me} />}</RequireOwner>} />
+          <Route path="/saved" element={<RequireOwner>{(me) => <Saved me={me} />}</RequireOwner>} />
+          <Route path="/matches" element={<RequireOwner>{(me) => <Matches me={me} />}</RequireOwner>} />
+          <Route path="/matches/:matchId" element={<RequireOwner>{(me) => <Chat me={me} />}</RequireOwner>} />
           <Route path="/profile" element={<RequireOwner>{(me) => <Profile me={me} />}</RequireOwner>} />
           <Route path="/pets" element={<RequireOwner>{(me) => <Pets me={me} />}</RequireOwner>} />
           <Route path="/pets/new" element={<RequireOwner>{(me) => <NewPet me={me} />}</RequireOwner>} />

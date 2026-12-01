@@ -1,4 +1,5 @@
 import { useSessionUser } from '@pet/client';
+import type { Place } from '@pet/types';
 
 export type Media = { id: string; moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED' };
 export type PublicProfile = {
@@ -6,10 +7,7 @@ export type PublicProfile = {
   displayName: string;
   bio: string | null;
   avatarId?: string;
-  countryCode?: string | null;
-  region?: string | null;
-  cityOrArea?: string | null;
-};
+} & Partial<Place>;
 export type Me = {
   id: string;
   email: string;
@@ -18,9 +16,8 @@ export type Me = {
   deletionRequestedAt: string | null;
   displayName: string;
   bio: string | null;
-  countryCode: string | null;
-  region: string | null;
-  cityOrArea: string | null;
+  localityId: string | null;
+  location: Place | null;
   profileVisible: boolean;
   showLocation: boolean;
   notifyMatches: boolean;

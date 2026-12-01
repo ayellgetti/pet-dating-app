@@ -25,15 +25,13 @@ describe('own profile', () => {
 
   test('an owner edits their profile; text is trimmed and blank clears a field', async () => {
     const { cookie } = await signedInOwner();
-    const res = await patch(cookie, { displayName: '  Asha K ', bio: 'Two beagles.', countryCode: 'in', region: 'Kerala', cityOrArea: 'Kochi', notifyMessages: false });
+    const res = await patch(cookie, { displayName: '  Asha K ', bio: 'Two beagles.', notifyMessages: false });
     assert.equal(res.status, 200);
     assert.equal(res.body.data.displayName, 'Asha K');
-    assert.equal(res.body.data.countryCode, 'IN');
     assert.equal(res.body.data.notifyMessages, false);
-    const cleared = await patch(cookie, { bio: '   ', region: null });
+    const cleared = await patch(cookie, { bio: '   ' });
     assert.equal(cleared.body.data.bio, null);
-    assert.equal(cleared.body.data.region, null);
-    assert.equal(cleared.body.data.cityOrArea, 'Kochi', 'fields that were not sent stay as they were');
+    assert.equal(cleared.body.data.displayName, 'Asha K', 'fields that were not sent stay as they were');
   });
 
   test('bad values and fields the client may not set are rejected', async () => {
@@ -43,8 +41,9 @@ describe('own profile', () => {
       { displayName: '' },
       { displayName: null },
       { bio: 'x'.repeat(501) },
-      { cityOrArea: 'a\u0000b' },
-      { countryCode: 'India' },
+      { bio: 'a\u0000b' },
+      { cityOrArea: 'Kochi' },
+      { localityId: 'Kochi' },
       { preferredLanguage: 'english' },
       { profileVisible: 'yes' },
       { status: 'ACTIVE' },
@@ -92,7 +91,10 @@ describe('own profile', () => {
 describe('public profile', () => {
   test('exposes only the approved fields, and location only when opted in', async () => {
     const { asha, ravi } = await twoOwners();
-    await patch(asha.cookie, { bio: 'Two beagles.', countryCode: 'IN', region: 'Kerala', cityOrArea: 'Kochi', profileVisible: true });
+    const place = await prisma.locality.create({
+      data: { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', name: 'Baner', latitude: 18.56, longitude: 73.78, source: 'test' },
+    });
+    await patch(asha.cookie, { bio: 'Two beagles.', localityId: place.id, profileVisible: true });
 
     const hiddenLocation = await view(ravi.cookie, asha.id);
     assert.equal(hiddenLocation.status, 200);
@@ -105,8 +107,9 @@ describe('public profile', () => {
       displayName: 'Asha',
       bio: 'Two beagles.',
       countryCode: 'IN',
-      region: 'Kerala',
-      cityOrArea: 'Kochi',
+      region: 'Maharashtra',
+      city: 'Pune',
+      locality: 'Baner',
     });
     assert.deepEqual(mine.body.data.publicPreview, shown.body.data, 'the preview is exactly what others see');
     assert.equal(mine.body.data.visibleToOthers, true);

@@ -2,6 +2,7 @@ import {
   BREEDING_NOTICE,
   breedingIntentSchema,
   createPetSchema,
+  DISCOVERY_NOTICE,
   fieldsNotForSpecies,
   MAX_PETS_PER_OWNER,
   socialIntentSchema,
@@ -107,7 +108,9 @@ export function createPetsRouter() {
     let consent: { ownerConsentAt: Date; discoveryEnabled: boolean; noticeVersion?: string };
     if (req.params.intent === 'SOCIAL') {
       intent = 'SOCIAL';
-      consent = { ownerConsentAt: now, discoveryEnabled: parse(socialIntentSchema, req.body).discoveryEnabled };
+      const { discoveryEnabled } = parse(socialIntentSchema, req.body);
+      // The schema requires the acknowledgement when offering, so record which notice was shown.
+      consent = { ownerConsentAt: now, discoveryEnabled, ...(discoveryEnabled ? { noticeVersion: DISCOVERY_NOTICE.version } : {}) };
     } else if (req.params.intent === 'BREEDING') {
       parse(breedingIntentSchema, req.body);
       intent = 'BREEDING';

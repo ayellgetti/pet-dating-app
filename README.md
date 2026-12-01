@@ -47,6 +47,18 @@ The owner web app runs at `http://localhost:5173`, the moderator app at `http://
 pnpm --filter @pet/api role grant someone@example.com MODERATOR
 ```
 
+Owners choose their location from a list you load. Only rows marked `approve = yes` are imported:
+
+```bash
+pnpm --filter @pet/api localities path/to/reviewed-list.csv
+```
+
+To try the app locally before a list is approved:
+
+```bash
+NODE_ENV=development pnpm --filter @pet/api localities docs/22-launch-localities-draft.csv --include-unapproved
+```
+
 `pnpm test` uses the separate `pet_test` database and empties its tables; the tests refuse to run unless the database name ends in `_test`.
 
 ## Product safety

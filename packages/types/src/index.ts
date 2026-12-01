@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { clearableText, pastDate, requiredText } from './fields';
 
+export * from './discovery';
 export * from './legal';
+export * from './localities';
 export * from './pets';
 export * from './safety';
 
@@ -55,9 +57,7 @@ export const updateMeSchema = z
   .strictObject({
     displayName: displayName.optional(),
     bio: clearableText(500),
-    countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-letter country code.').nullable().optional(),
-    region: clearableText(80),
-    cityOrArea: clearableText(80),
+    localityId: z.uuid().nullable().optional(),
     preferredLanguage: z.string().regex(/^[a-z]{2}$/, 'Use a two-letter language code.').optional(),
     profileVisible: z.boolean().optional(),
     showLocation: z.boolean().optional(),

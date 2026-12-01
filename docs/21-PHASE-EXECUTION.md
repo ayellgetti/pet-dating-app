@@ -53,7 +53,17 @@ Exit criteria: an adult can register, verify email from the local outbox, edit a
 
 ## Phase 2 — Social discovery and matching
 
-Status: not started.
+Status: in progress since 2026-12-01.
+
+| Slice | State |
+|---|---|
+| 2.1 Localities: table, list import, owner location with a daily change limit, profile screen | Done 2026-12-01. The locality list is still an unapproved draft |
+| 2.2 Social discovery: eligible pets, filters, distance bands, cursor pages | Done 2026-12-01 (API and the opt-in notice; the browsing screen is in 2.5) |
+| 2.3 Like, pass, save, mutual matches, match notification records | Done 2026-12-01 (API only; screens are in 2.5) |
+| 2.4 Match chat, unmatch, block effects, rate limits | Done 2026-12-01 (API only; screens are in 2.5) |
+| 2.5 Owner web screens for discovery, matches, and chat | Done 2026-12-01 |
+
+All Phase 2 slices are built, with automated tests and a partial browser pass. Phase 2 awaits the owner's review. Open before launch: an approved locality list, legal review of the discovery notice and location handling, the remaining items listed under Phase 1, and the limits recorded in ADR-016 to ADR-019.
 
 - Social discovery only. Breeding rows with `discovery_enabled = false` stay out.
 - Filters, and distance bands between chosen localities (doc 20, ADR-015).

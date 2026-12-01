@@ -94,15 +94,18 @@ export function Safety({ me }: { me: Me }) {
 }
 
 export function Report() {
-  const ownerId = useSearchParams()[0].get('owner');
+  const params = useSearchParams()[0];
+  const ownerId = params.get('owner');
+  const petId = params.get('pet');
   const form = useForm({
     schema: createReportSchema,
     read: (data) => ({
       category: data.get('category'),
       details: orNull(data, 'details'),
       ...(ownerId ? { targetOwnerId: ownerId } : {}),
+      ...(petId ? { targetPetId: petId } : {}),
     }),
-    messages: { targetOwnerId: 'This link does not point to an owner.' },
+    messages: { targetOwnerId: 'This link does not point to an owner.', targetPetId: 'This link does not point to a pet.' },
     send: (input) => api('/reports', input),
   });
   if (form.done) {
@@ -117,11 +120,13 @@ export function Report() {
     );
   }
   return (
-    <Page title={ownerId ? 'Report this owner' : 'Make a report'}>
+    <Page title={ownerId ? 'Report this owner' : petId ? 'Report this pet' : 'Make a report'}>
       <form className="flex flex-col gap-4" onSubmit={form.onSubmit} noValidate>
         <SelectField label="What is this about?" name="category" empty="Choose one" error={form.errors.category} options={Object.fromEntries(REPORT_CATEGORIES.map((c) => [c, words(c)]))} />
         <TextAreaField label="What happened? (optional)" name="details" error={form.errors.details} />
-        {(form.failure || form.errors.targetOwnerId) && <Alert tone="error">{form.failure?.message ?? form.errors.targetOwnerId}</Alert>}
+        {(form.failure || form.errors.targetOwnerId || form.errors.targetPetId) && (
+          <Alert tone="error">{form.failure?.message ?? form.errors.targetOwnerId ?? form.errors.targetPetId}</Alert>
+        )}
         <Button type="submit" loading={form.pending}>
           Send report
         </Button>

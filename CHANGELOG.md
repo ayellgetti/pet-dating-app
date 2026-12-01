@@ -22,6 +22,15 @@ All notable project changes should be recorded here.
 - 2026-12-01: Phase 1 slice 5c. Moderator app (installable PWA) with staff sign-in, report queue and case handling, photo review, and an audit log for administrators. Shared client code moved to `packages/client`.
 - 2026-12-01: Phase 1 slice 5d. Marketing site (installable PWA) with safety and draft legal pages, and an OpenAPI document with Swagger UI, off unless in development or enabled. New dependency: `swagger-ui-express`.
 - 2026-12-01: Location options for Phase 2 (`docs/22`) and ADR-015: distance between owner-chosen locality centres, with no owner coordinates. Not built. Launch cities are Mumbai, Pune, and Bengaluru, with an unapproved draft locality list from GeoNames (CC BY 4.0).
+- 2026-12-01: Phase 2.1. Owners choose a locality or whole city, at most three changes in 24 hours. New locality import command and `GET /api/localities`. Breaking API change: `PATCH /api/me` takes `localityId` instead of `countryCode`, `region`, and `cityOrArea`.
+- 2026-12-01: Phase 2.2. Social discovery search with distance bands, filters and pages; approved pet photos are readable through discovery. Breaking API change: offering a pet for social discovery needs `acknowledgeDiscoveryNotice`, and pets offered earlier do not appear until acknowledged.
+- 2026-12-01: Database migration `phase2_discovery_index` (index on pet species and status).
+- 2026-12-01: Phase 2.3. Like, pass and save, saved list, mutual matches, match notifications and a daily like limit. A report now separates both accounts in discovery, and decided pets no longer reappear in search.
+- 2026-12-01: Database migrations `phase2_matching` and `phase2_like_events` (`likes`, `matches`, `notifications`, `like_events`).
+- 2026-12-01: Phase 2.4. Text chat between matched owners, unmatch, and a per-account message limit.
+- 2026-12-01: Database migration `phase2_messages` (`messages`).
+- 2026-12-01: Phase 2.5. Owner screens to discover and save pets, matches, chat with unmatch, report and block, and pet reports. Navigation changed to Discover, Matches, My pets, Profile, Safety.
+- 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed
 - Approved the technical stack in `/docs/08-TECHNICAL-ARCHITECTURE.md`: Node.js 20, pnpm workspaces, Turborepo, React 18 installable PWAs (`vite-plugin-pwa`, shell cache only) for `apps/web`, `apps/crm`, and `apps/website`, Express, Prisma, PostgreSQL, Redis, and optional OpenAI. Supabase is no longer the proposed backend.

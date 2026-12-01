@@ -14,13 +14,12 @@ const MESSAGES: Record<string, string> = {
   species: 'Choose a species.',
   breed: 'Keep this under 80 characters.',
   bio: 'Keep this under 500 characters.',
-  countryCode: 'Use a two-letter country code, such as IN.',
-  region: 'Keep this under 80 characters.',
-  cityOrArea: 'Keep this under 80 characters.',
+  localityId: 'Choose a place from the list.',
   temperament: 'Choose up to 5 traits.',
   category: 'Choose what this is about.',
   details: 'Keep this under 2000 characters.',
   acknowledgeNotice: 'Confirm that you have read the notice.',
+  acknowledgeDiscoveryNotice: 'Confirm that you have read the notice.',
 };
 
 type Schema<T> = {

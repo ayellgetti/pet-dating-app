@@ -178,7 +178,7 @@ Also needed before launch: legal review of location data under Indian law, and w
 
 1. Done 2026-12-01: record ADR-015 and update docs 04, 09, 10, and 13.
 2. Choose and check the data source for the launch cities.
-3. Add the `localities` table, the import, and the profile change, with tests that no response contains coordinates.
+3. Done 2026-12-01: the `localities` table, the import, and the profile change, with tests that responses contain no coordinates.
 4. Build discovery on top of it.
 
 ## Sources

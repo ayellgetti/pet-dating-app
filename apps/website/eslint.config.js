@@ -3,7 +3,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist'] },
+  // .vite is the dev server's cache.
+  { ignores: ['dist', 'dev-dist', '.vite'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

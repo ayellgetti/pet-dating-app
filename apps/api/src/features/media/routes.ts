@@ -5,6 +5,7 @@ import { prisma } from '../../db';
 import type { Prisma } from '../../generated/prisma/client';
 import { HttpError, notFound, rateLimit, uuidParam } from '../../lib/http';
 import { requireAuth, requireEditable } from '../auth/session';
+import { discoverableBy, visibleMatches } from '../discovery/eligibility';
 import { approvedAvatarId, findShownProfile } from './avatar';
 import { removeFile, saveFile, sendStoredImage, toSafeJpeg } from './storage';
 
@@ -70,20 +71,28 @@ export function createMediaRouter() {
     res.status(201).json({ data: media });
   });
 
-  // Owners read their own files in any review state. Other people only get a currently public avatar.
-  // Pet photos stay owner-only until a public pet profile exists.
+  // Owners read their own files in any review state. Other active owners get a currently public avatar,
+  // or an approved photo of a pet they can discover or are matched with.
   router.get('/media/:id', requireAuth, async (req, res) => {
     const media = await prisma.media.findUnique({
       where: { id: uuidParam(req.params.id) },
-      select: { id: true, ownerId: true, kind: true, pet: { select: { deletedAt: true } } },
+      select: { id: true, ownerId: true, petId: true, kind: true, moderationStatus: true, pet: { select: { deletedAt: true } } },
     });
     if (!media || media.pet?.deletedAt) throw notFound();
+    const viewerId = req.user!.id;
+    const publicAvatar = async () =>
+      (await approvedAvatarId(media.ownerId)) === media.id && !!(await findShownProfile(media.ownerId, viewerId));
+    // A pet photo needs approval, and either the pet being discoverable or the viewer being matched with it.
+    const petPhoto = async () => {
+      if (media.moderationStatus !== 'APPROVED') return false;
+      const petId = media.petId!;
+      if (await prisma.pet.findFirst({ where: { AND: [{ id: petId }, discoverableBy(viewerId)] }, select: { id: true } })) return true;
+      const theirs = { OR: [{ petAId: petId, ownerBId: viewerId }, { petBId: petId, ownerAId: viewerId }] };
+      return !!(await prisma.match.findFirst({ where: { AND: [theirs, visibleMatches(viewerId)] }, select: { id: true } }));
+    };
     const allowed =
-      media.ownerId === req.user!.id ||
-      (media.kind === 'AVATAR' &&
-        req.user!.status === 'ACTIVE' &&
-        (await approvedAvatarId(media.ownerId)) === media.id &&
-        !!(await findShownProfile(media.ownerId, req.user!.id)));
+      media.ownerId === viewerId ||
+      (req.user!.status === 'ACTIVE' && (media.kind === 'AVATAR' ? await publicAvatar() : await petPhoto()));
     if (!allowed) throw notFound();
     await sendStoredImage(res, media.id);
   });
