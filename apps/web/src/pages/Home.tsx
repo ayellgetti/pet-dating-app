@@ -20,7 +20,7 @@ export function Home({ me }: { me: Me }) {
       <Card title="Two separate ways to connect">
         <p><strong>Social:</strong> playdates and companionship for your pet.</p>
         <p><strong>Breeding:</strong> responsible enquiries only.</p>
-        <p>You can record either on a pet. Social pets can find and chat with each other. Planning meetups is not available yet.</p>
+        <p>You can record either on a pet. Social pets can find each other, chat, and plan meetups in public places.</p>
         <p>
           <Link className="underline" to="/pets">Manage your pets</Link>
         </p>

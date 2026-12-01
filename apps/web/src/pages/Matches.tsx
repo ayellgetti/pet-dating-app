@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
 import { type Me } from '../session';
+import { ChatMeetup } from './Meetups';
 import { BlockButton, DISTANCE, type OtherPet } from './PetCard';
 
 type Match = { matchId: string; createdAt: string; pet: OtherPet };
@@ -48,6 +49,9 @@ export function Matches({ me }: { me: Me }) {
 
   return (
     <Page title="Matches">
+      <p>
+        <Link className="underline" to="/meetups">Your meetups</Link>
+      </p>
       {matches.isPending && <p role="status">Loading…</p>}
       {matches.isError && (
         <>
@@ -170,6 +174,7 @@ export function Chat({ me }: { me: Me }) {
         <Link className="underline" to="/matches">Back to matches</Link>
       </p>
       <p className="text-sm text-muted">Social match. Meet in a public place, and never share your home address early on.</p>
+      <ChatMeetup matchId={matchId} />
       {failure && <Alert tone="error">{failure.message}</Alert>}
       {messages.isPending && <p role="status">Loading messages…</p>}
       {messages.hasNextPage && (

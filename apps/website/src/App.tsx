@@ -28,11 +28,12 @@ function Home() {
           <li>Profiles and photos for your pets, with photos reviewed by a moderator</li>
           <li>Recording what each pet is looking for</li>
           <li>Finding social pets nearby, matching and chatting</li>
+          <li>Planning meetups in public places</li>
           <li>Blocking and reporting</li>
         </ul>
       </Card>
       <Card title="Not available yet">
-        <p>Planning meetups, and anything to do with finding pets for breeding.</p>
+        <p>Anything to do with finding pets for breeding.</p>
       </Card>
       <Card title="Social: playdates and company">
         <p>For friendship, exercise and getting used to other animals. It is not a suggestion to breed.</p>
@@ -55,6 +56,7 @@ function Safety() {
         <li>Domestic pets only. Buying, selling, trafficking and fighting are not allowed.</li>
         <li>Your profile and location are hidden unless you turn them on. Never put your address in a profile.</li>
         <li>You can block any owner and report a person, a welfare concern or a problem with the app.</li>
+        <li>Meetups are agreed by both owners and set in public places.</li>
         <li>This is not a veterinary service. Ask a vet about your pet's health.</li>
         <li>If an animal or a person is in immediate danger, contact the local authorities.</li>
       </ul>

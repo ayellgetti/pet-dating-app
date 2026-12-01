@@ -145,6 +145,7 @@ describe('losing the match', () => {
       for (const person of [asha, ravi]) {
         const [seen] = await list(person);
         assert.deepEqual([seen.status, seen.pet, seen.matchId], ['CANCELLED', null, null], 'both still learn it is off');
+        assert.equal(seen.otherOwnerId, person.id === asha.id ? ravi.id : asha.id, 'so it can still be reported');
       }
       await prisma.block.deleteMany();
       await prisma.report.deleteMany();

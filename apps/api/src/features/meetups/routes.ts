@@ -22,10 +22,13 @@ const include = (ownerId: string) =>
   ({
     locality: true,
     feedback: { where: { ownerId }, select: { ownerId: true } },
-    match: { select: { ownerAId: true, petA: { select: { id: true, name: true } }, petB: { select: { id: true, name: true } } } },
+    match: { select: { ownerAId: true, ownerBId: true, petA: { select: { id: true, name: true } }, petB: { select: { id: true, name: true } } } },
   }) satisfies Prisma.MeetupInclude;
 
-/** A plan as one participant sees it. When the match is gone, nothing about the other side is included. */
+/**
+ * A plan as one participant sees it. When the match is gone, the only thing about the other side is an
+ * opaque id, so an incident can still be reported after blocking.
+ */
 async function present(rows: Prisma.MeetupGetPayload<{ include: ReturnType<typeof include> }>[], ownerId: string) {
   const open = await prisma.match.findMany({
     where: { AND: [{ id: { in: rows.map((r) => r.matchId) } }, visibleMatches(ownerId)] },
@@ -48,6 +51,7 @@ async function present(rows: Prisma.MeetupGetPayload<{ include: ReturnType<typeo
       awaitingMe: shown && !past && status === 'PROPOSED' && proposedById !== ownerId,
       past,
       pet: shown ? { petId: theirs.id, name: theirs.name } : null,
+      otherOwnerId: match.ownerAId === ownerId ? match.ownerBId : match.ownerAId,
       feedbackGiven: feedback.length > 0,
     };
   });

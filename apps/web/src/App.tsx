@@ -7,6 +7,7 @@ import { Home } from './pages/Home';
 import { Legal } from './pages/Legal';
 import { Login } from './pages/Login';
 import { Chat, Matches } from './pages/Matches';
+import { Meetups, NewMeetup } from './pages/Meetups';
 import { NotFound } from './pages/NotFound';
 import { PetDetail } from './pages/PetDetail';
 import { NewPet, Pets } from './pages/Pets';
@@ -61,6 +62,8 @@ export function App() {
           <Route path="/saved" element={<RequireOwner>{(me) => <Saved me={me} />}</RequireOwner>} />
           <Route path="/matches" element={<RequireOwner>{(me) => <Matches me={me} />}</RequireOwner>} />
           <Route path="/matches/:matchId" element={<RequireOwner>{(me) => <Chat me={me} />}</RequireOwner>} />
+          <Route path="/matches/:matchId/meetup" element={<RequireOwner>{(me) => <NewMeetup me={me} />}</RequireOwner>} />
+          <Route path="/meetups" element={<RequireOwner>{(me) => <Meetups me={me} />}</RequireOwner>} />
           <Route path="/profile" element={<RequireOwner>{(me) => <Profile me={me} />}</RequireOwner>} />
           <Route path="/pets" element={<RequireOwner>{(me) => <Pets me={me} />}</RequireOwner>} />
           <Route path="/pets/new" element={<RequireOwner>{(me) => <NewPet me={me} />}</RequireOwner>} />

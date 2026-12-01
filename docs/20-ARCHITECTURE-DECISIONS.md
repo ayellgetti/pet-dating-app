@@ -225,9 +225,10 @@ Added 2026-12-01.
 - Confirmation needs both owners: one proposes, the other accepts, and each acknowledges the safety checklist, whose wording is a draft. A new time or place is a new proposal. Answers name the version they saw.
 - Stored statuses are `PROPOSED`, `CONFIRMED`, `DECLINED`, and `CANCELLED`. "Completed" and "no-show" in doc 05 are not statuses: each owner's private feedback records what happened. Every transition is kept with its time and terms.
 - Either owner can cancel an upcoming plan from any signed-in account.
-- Block, report, and unmatch cancel upcoming plans at once. Suspension or a hidden pet cancels them when the other owner next reads or answers plans. Cancellation is permanent. Both owners still see that the plan is off, with nothing about the other side.
+- Block, report, and unmatch cancel upcoming plans at once. Suspension or a hidden pet cancels them when the other owner next reads or answers plans. Cancellation is permanent. Both owners still see that the plan is off. The only thing the plan then says about the other side is their opaque account id, so a safety concern can still be reported after blocking (added in 3.2).
 - Feedback (met, other did not show, did not happen, and whether it felt safe) is private to its author. Safety concerns go through a report (`UNSAFE_MEETUP`). Staff have no meetup or feedback view yet.
 - No meetup notifications or reminders yet. `notifyMeetups` is stored but nothing uses it.
+- Owner screens (3.2): plans are listed at `/meetups`, reached from Matches and from a chat, not from the bottom bar. A chat shows the coming plan, checked every 30 seconds. Times are shown and entered in the device's time zone and stored as instants.
 
 ## ADR-004 Pets, media, and intents
 
