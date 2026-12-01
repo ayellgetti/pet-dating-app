@@ -1,7 +1,8 @@
 # Local development only. These credentials are not used anywhere else.
 # Every port is published on 127.0.0.1, so nothing is reachable from other machines.
 
-# The code is copied into the image: run `docker compose up --build` again after changing it.
+# The code is copied into the image. The `src` and `public` folders below are also mounted, so the three web apps
+# show a saved change at once. Run `docker compose up --build` again after changing anything else, the API included.
 x-app: &app
   build:
     context: .
@@ -81,6 +82,12 @@ services:
       API_PROXY_TARGET: http://api:4000
     ports:
       - '127.0.0.1:5173:5173'
+    volumes:
+      - ./apps/web/src:/app/apps/web/src:ro
+      - ./apps/web/public:/app/apps/web/public:ro
+      - &ui ./packages/ui/src:/app/packages/ui/src:ro
+      - &types ./packages/types/src:/app/packages/types/src:ro
+      - &client ./packages/client/src:/app/packages/client/src:ro
     depends_on:
       api:
         condition: service_healthy
@@ -92,6 +99,12 @@ services:
       API_PROXY_TARGET: http://api:4000
     ports:
       - '127.0.0.1:5174:5174'
+    volumes:
+      - ./apps/crm/src:/app/apps/crm/src:ro
+      - ./apps/crm/public:/app/apps/crm/public:ro
+      - *ui
+      - *types
+      - *client
     depends_on:
       api:
         condition: service_healthy
@@ -101,6 +114,11 @@ services:
     command: pnpm --filter @pet/website dev --host 0.0.0.0
     ports:
       - '127.0.0.1:5175:5175'
+    volumes:
+      - ./apps/website/src:/app/apps/website/src:ro
+      - ./apps/website/public:/app/apps/website/public:ro
+      - *ui
+      - *types
 
 volumes:
   pgdata:
