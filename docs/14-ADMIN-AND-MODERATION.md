@@ -15,7 +15,7 @@ Protect pets and owners, maintain platform integrity and provide accountable rev
 - Content moderation.
 - Subscription and ad configuration.
 - Audit log.
-- Data rights/deletion requests.
+- Data rights/deletion requests. Built: a read-only list of waiting requests (doc 20, ADR-024). Deleting data is not built.
 
 ## 3. Report categories
 

@@ -46,6 +46,7 @@ All notable project changes should be recorded here.
 - 2026-12-01: Redesigned chat, a full match screen, and a filter sheet with a distance slider and choice pills. Report, unmatch and block moved into the chat's menu.
 - 2026-12-01: Real email over SMTP when configured, sent after saving, with retries, a per-address cap, and message text erased once sent. New dependency: `nodemailer`.
 - 2026-12-01: Database migration `email_delivery` (`email_outbox` send time, tries, and sent time).
+- 2026-12-01: Administrators can see accounts waiting to be deleted, longest first. Read only, and each look is audited. Narrow screens no longer squash the moderator app's navigation.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

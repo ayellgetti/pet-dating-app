@@ -169,6 +169,22 @@ export function createAdminRouter() {
     res.json({ data: { id, moderationStatus: decision } });
   });
 
+  // Accounts waiting to be deleted, longest first. A suspended account keeps its place.
+  router.get('/admin/deletion-requests', ...admin, async (req, res) => {
+    const { cursor } = parse(pageQuerySchema, req.query);
+    const rows = await prisma.user.findMany({
+      where: { deletionRequestedAt: { not: null }, status: { not: 'DELETED' } },
+      orderBy: [{ deletionRequestedAt: 'asc' }, { id: 'asc' }],
+      ...pageArgs(cursor),
+      select: { id: true, email: true, status: true, deletionRequestedAt: true },
+    });
+    const { data, meta } = toPage(rows, (u) => u.id, cursor);
+    const actorId = req.user!.id;
+    // Email addresses are personal data, so each look is recorded. The entry is about the list, not one account.
+    await audit(prisma, { actorId, action: 'deletion_requests.view', targetType: 'deletion_requests', targetId: actorId, metadata: { shown: data.length } });
+    res.json({ data: data.map(({ deletionRequestedAt, ...user }) => ({ ...user, requestedAt: deletionRequestedAt })), meta });
+  });
+
   router.get('/admin/audit-logs', ...admin, async (req, res) => {
     const { cursor } = parse(pageQuerySchema, req.query);
     const rows = await prisma.auditLog.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...pageArgs(cursor) });

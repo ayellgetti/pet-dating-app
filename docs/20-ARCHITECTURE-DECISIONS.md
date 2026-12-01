@@ -87,7 +87,7 @@ Added 2026-12-01. Details ADR-005.
 - Report status moves `NEW`, `TRIAGED`, `UNDER_REVIEW`, then `ACTIONED`, `NO_VIOLATION`, or `ESCALATED`, then `CLOSED`. Each change needs a reason and may carry an evidence reference.
 - Staff cannot see or handle reports they filed or are named in, or review their own uploads.
 - Pending media can be approved or rejected. Approved media can later be rejected. Rejection needs a reason and is final.
-- Audited: account activation, deletion requests, role changes, opening a report, report status changes, viewing and deciding media.
+- Audited: account activation, deletion requests, role changes, opening a report, report status changes, viewing and deciding media, and viewing deletion requests (ADR-024).
 - A report about an owner or pet keeps a copy of the names, bios, and breed as filed (added 2026-12-01). Moderators see it beside the current text. Photos are not copied, so the owner can still change or delete them. How to keep reported photos is open.
 - Not built: warnings, restriction, and other account actions besides suspension (ADR-021; `ACTIONED` only records the case outcome), appeals, case assignment, multi-factor sign-in for staff, and shorter staff sessions.
 - Reports refuse hard deletion of the accounts and pets they name. Owners can still delete their own media, including rejected files. Retention rules are needed (ADR-006).
@@ -269,6 +269,14 @@ Added 2026-12-01.
 - At most 5 messages are queued for one address in an hour. This also means someone repeating requests for an address can delay its owner's own reset for up to an hour.
 - Port 465 uses TLS from the start. Other ports require STARTTLS, except to a server on the same machine. The server refuses to start with a partial configuration.
 - Not built: HTML messages, bounce and complaint handling, a staff view of failed messages, and removal of old outbox rows. A live service also needs a sending domain with SPF, DKIM, and DMARC set up at the provider, and the privacy notice must name the provider.
+
+## ADR-024 Deletion request list
+
+Added 2026-12-01.
+
+- Administrators see accounts that have asked to be deleted and are not yet `DELETED`, longest waiting first, at `GET /api/admin/deletion-requests` and in the moderator app. A suspended account that had asked stays on the list.
+- Each row is the account id, email, status, and request time. Each look writes `deletion_requests.view` to the audit log with the number shown, and no addresses.
+- Read only. Nothing is deleted, anonymised, or marked as handled: that waits for the retention policy (ADR-006). Who handles requests and by when is not decided, and is tracked outside the app.
 
 ## ADR-004 Pets, media, and intents
 

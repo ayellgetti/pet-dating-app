@@ -78,6 +78,7 @@ Implemented 2026-12-01 (ADR-020), with `GET /meetups` (optional `matchId`), `PAT
 - A report's detail includes `snapshot`, the reported text as filed, or null (ADR-011)
 - `GET /admin/media`, `GET /admin/media/:id/file`, `POST /admin/media/:id/decision`
 - `GET /admin/audit-logs` (administrator only)
+- `GET /admin/deletion-requests` (administrator only, audited; ADR-024)
 
 Implemented 2026-12-01. Lists return up to 50 items and `meta.nextCursor`. Access rules are in `/docs/20-ARCHITECTURE-DECISIONS.md`, ADR-011.
 
