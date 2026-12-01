@@ -84,6 +84,7 @@ Consent-based public-area meetups, safety checklist, reschedule, cancel, and fee
 |---|---|
 | 3.1 Meetup API: propose, accept, decline, reschedule, cancel, safety checklist, private feedback | Done 2026-12-01 |
 | 3.2 Owner web screens for meetups | Done 2026-12-01 |
+| 3.3 In-app notifications for matches, messages and meetups (ADR-022) | Done 2026-12-01 |
 
 Doc 18 also lists owner verification enhancements. They are not in this plan: they need a verification method and legal review first.
 

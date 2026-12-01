@@ -55,7 +55,7 @@ Added 2026-12-01.
 
 - Public display of the profile and of location are separate settings. Both are off by default. Marketing email is off by default.
 - Turning any of those three on or off writes a consent record with `granted` true or false.
-- Match, message, and meetup notification preferences are stored and default to on. Nothing sends notifications yet. Account security and moderation messages are not configurable.
+- Match, message, and meetup notification preferences are stored and default to on. In-app notifications follow them since 2026-12-01 (ADR-022). Account security and moderation messages are not configurable.
 - The public projection is the owner id, display name, and bio, plus country, region, and city or area when location display is on. New columns are not public unless added to it.
 - Only a signed-in `ACTIVE` account can view a public profile, and only an `ACTIVE` owner with display on is shown. Hidden and unknown owners both return not found.
 - Editing needs an `ACTIVE` or `RESTRICTED` account. An unverified account cannot edit.
@@ -187,7 +187,7 @@ Added 2026-12-01.
 - A mutual like creates one match for the pair, in one transaction that locks both pets. Database checks keep likes and matches social only and the pair in one order.
 - Once matched, decisions cannot change. An ended match is not revived.
 - A match is visible, to both or neither, only while both owners are active, neither pet is hidden or deleted, and no block or report exists either way. Pausing a pet keeps its matches. Approved photos of a matched pet are readable by the other owner.
-- A new match writes a notification for each owner who has match notifications on. It holds only the match id. Nothing is emailed or pushed.
+- A new match writes a notification for each owner who has match notifications on. It holds only the match id. Nothing is emailed or pushed. Other notification types are in ADR-022.
 - At most 100 likes per account in 24 hours, a provisional limit. Taking a like back does not restore the allowance. Reactions are also rate-limited per network address.
 - Likes are never shown to the other owner before a match.
 
@@ -202,7 +202,7 @@ Added 2026-12-01.
 - At most 30 messages per account in any minute, a provisional limit, plus a limit per network address.
 - No realtime transport: clients ask again for the newest page. Realtime remains open.
 - Staff have no route to messages. The controlled, audited escalation in doc 04 is not built, so a report about chat carries only what the reporter writes.
-- Messages are stored as plain text and kept after unmatch until a retention rule exists. New messages create no notification.
+- Messages are stored as plain text and kept after unmatch until a retention rule exists. A new message notifies the other owner (ADR-022).
 
 ## ADR-019 Discovery, match, and chat screens as built
 
@@ -227,7 +227,7 @@ Added 2026-12-01.
 - Either owner can cancel an upcoming plan from any signed-in account.
 - Block, report, unmatch, and suspension by a moderator (ADR-021) cancel upcoming plans at once. A hidden pet cancels them when the other owner next reads or answers plans. Cancellation is permanent. Both owners still see that the plan is off. The only thing the plan then says about the other side is their opaque account id, so a safety concern can still be reported after blocking (added in 3.2).
 - Feedback (met, other did not show, did not happen, and whether it felt safe) is private to its author. Safety concerns go through a report (`UNSAFE_MEETUP`). Staff have no meetup or feedback view yet.
-- No meetup notifications or reminders yet. `notifyMeetups` is stored but nothing uses it.
+- Changes notify the other owner in the app (ADR-022). There are no reminders.
 - Owner screens (3.2): plans are listed at `/meetups`, reached from Matches and from a chat, not from the bottom bar. A chat shows the coming plan, checked every 30 seconds. Times are shown and entered in the device's time zone and stored as instants.
 
 ## ADR-021 Account suspension
@@ -241,6 +241,19 @@ Added 2026-12-01.
 - Restoring returns the account to deletion requested, active, or pending verification. Cancelled meetups stay cancelled. `RESTRICTED` is not remembered, because nothing sets it yet.
 - Each change is an entry in the case history (`report_actions.account_action`, case status unchanged) and an audit log row with the case id. The reason is not copied into the audit log.
 - Not built: warning, discovery or messaging restriction, timed suspension, telling the owner, and appeals. A suspended owner cannot sign in, so they cannot request account deletion in the app. A support route for that and for appeals is needed before launch.
+
+## ADR-022 In-app notifications
+
+Added 2026-12-01.
+
+- Types: new match, new message, and meetup proposed, accepted, declined, rescheduled, and cancelled. Each is written in the same transaction as the thing it reports and stores only the owner, the type, and the match id.
+- The match, message, and meetup settings turn their types off. Cancellations are always written, so nobody goes to a meetup that is off.
+- Only the latest notification of each type is kept for each owner and match, read or not, so one match cannot bury the others.
+- A meetup change tells the other owner. A plan cancelled automatically (block, report, unmatch, suspension, hidden pet) tells both, without saying why or who. Reading notifications also checks for plans that stopped being possible.
+- A notification is shown only while its match is visible, except a cancellation, which then carries no match id or pet name. The other pet's name is added when shown, not stored.
+- Owner app: a header link with the unread count, and `/notifications`. Opening a chat reads its match and message notifications; opening meetups reads the meetup ones. The app asks again every 30 seconds while open.
+- Not built: push, email, reminders, quiet hours, moderation and account security notices, and a retention rule for old notifications.
+- Row locks on accounts and matches use `FOR NO KEY UPDATE`, because writing a notification refers to the recipient's account and the match. With `FOR UPDATE`, two owners writing to each other at once deadlocked.
 
 ## ADR-004 Pets, media, and intents
 

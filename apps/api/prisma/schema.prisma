@@ -447,6 +447,12 @@ enum MatchStatus {
 
 enum NotificationType {
   MATCH_CREATED
+  MESSAGE_RECEIVED
+  MEETUP_PROPOSED
+  MEETUP_ACCEPTED
+  MEETUP_DECLINED
+  MEETUP_RESCHEDULED
+  MEETUP_CANCELLED
 }
 
 /// The latest decision one pet's owner made about another pet. A database check keeps it social only.

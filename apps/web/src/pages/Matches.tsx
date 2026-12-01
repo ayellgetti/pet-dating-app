@@ -2,27 +2,19 @@ import { api, ApiError, apiPage, useForm } from '@pet/client';
 import { sendMessageSchema } from '@pet/types';
 import { Alert, Button, Page, TextAreaField } from '@pet/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
 import { type Me } from '../session';
 import { ChatMeetup } from './Meetups';
+import { useMarkRead, useUnread } from './Notifications';
 import { BlockButton, DISTANCE, type OtherPet } from './PetCard';
 
 type Match = { matchId: string; createdAt: string; pet: OtherPet };
 type Message = { id: string; body: string; createdAt: string; mine: boolean };
-type Notification = { id: string; matchId: string; readAt: string | null };
 
 /** shortcut: new messages arrive by asking again every few seconds; switch when a realtime transport is chosen. */
 export const CHAT_REFRESH_MS = 5000;
-
-/** The newest notifications. Older unread ones do not matter for the "new" mark. */
-const useUnread = (enabled: boolean) =>
-  useQuery({
-    queryKey: ['notifications'],
-    queryFn: async () => (await apiPage<Notification>('/notifications')).items.filter((n) => !n.readAt),
-    enabled,
-  });
 
 function NeedsVerification({ me, title }: { me: Me; title: string }) {
   return (
@@ -46,6 +38,10 @@ export function Matches({ me }: { me: Me }) {
   const unread = useUnread(active);
   if (!active) return <NeedsVerification me={me} title="Matches" />;
   const list = matches.data?.pages.flatMap((p) => p.items) ?? [];
+  const mark = (matchId: string) => {
+    const types = unread.data?.filter((n) => n.matchId === matchId).map((n) => n.type) ?? [];
+    return types.includes('MATCH_CREATED') ? 'New match' : types.includes('MESSAGE_RECEIVED') ? 'New message' : null;
+  };
 
   return (
     <Page title="Matches">
@@ -75,7 +71,7 @@ export function Matches({ me }: { me: Me }) {
               <span className="flex flex-col">
                 <span className="font-semibold">
                   {pet.name}
-                  {unread.data?.some((n) => n.matchId === matchId) && <span className="ml-2 text-primary">New match</span>}
+                  {mark(matchId) && <span className="ml-2 text-primary">{mark(matchId)}</span>}
                 </span>
                 <span className="text-muted">{['Social', pet.owner.displayName, pet.distanceBand && DISTANCE[pet.distanceBand]].filter(Boolean).join(' · ')}</span>
               </span>
@@ -133,16 +129,8 @@ export function Chat({ me }: { me: Me }) {
     enabled: active,
   });
 
-  // Opening the chat is what reads its "new match" notification.
-  const unread = useUnread(active);
-  const toRead = unread.data?.filter((n) => n.matchId === matchId).map((n) => n.id).join(',') ?? '';
-  useEffect(() => {
-    if (!toRead) return;
-    void Promise.all(toRead.split(',').map((id) => api(`/notifications/${id}/read`, {})))
-      .then(() => client.invalidateQueries({ queryKey: ['notifications'] }))
-      // Not worth interrupting the chat: it will be tried again next time.
-      .catch(() => {});
-  }, [toRead, client]);
+  // Meetup notices are left for the meetups screen, where they can be answered.
+  useMarkRead(active, (n) => n.matchId === matchId && !n.type.startsWith('MEETUP_'));
 
   const leave = () => {
     client.removeQueries({ queryKey: ['messages', matchId] });

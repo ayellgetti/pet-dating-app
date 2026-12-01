@@ -5,6 +5,7 @@ export * from './discovery';
 export * from './legal';
 export * from './localities';
 export * from './meetups';
+export * from './notifications';
 export * from './pets';
 export * from './safety';
 

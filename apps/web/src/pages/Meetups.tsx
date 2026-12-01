@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
 import { type Me } from '../session';
 import { placeLabel, useLocalities } from './localities';
+import { NOTICE_REFRESH_MS, useMarkRead } from './Notifications';
 
 type Meetup = {
   id: string;
@@ -270,6 +271,7 @@ function MeetupItem({ me, meetup }: { me: Me; meetup: Meetup }) {
 }
 
 export function Meetups({ me }: { me: Me }) {
+  useMarkRead(me.status === 'ACTIVE', (n) => n.type.startsWith('MEETUP_'));
   const meetups = useInfiniteQuery({
     queryKey: ['meetups'],
     queryFn: ({ pageParam }) => apiPage<Meetup>('/meetups', pageParam),
@@ -337,7 +339,7 @@ export function ChatMeetup({ matchId }: { matchId: string }) {
     queryKey: ['meetups', matchId],
     queryFn: async () => (await apiPage<Meetup>(`/meetups?matchId=${encodeURIComponent(matchId)}`)).items,
     gcTime: 0,
-    refetchInterval: 30_000,
+    refetchInterval: NOTICE_REFRESH_MS,
   });
   if (!meetups.data) return null;
   const next = meetups.data.find((m) => !m.past && (m.status === 'PROPOSED' || m.status === 'CONFIRMED'));

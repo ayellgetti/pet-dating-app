@@ -13,7 +13,7 @@ const SETTINGS: [name: keyof Me & string, label: string, group: 'privacy' | 'not
   ['showLocation', 'Show my city and area on my profile', 'privacy'],
   ['notifyMatches', 'Tell me about new matches', 'notify'],
   ['notifyMessages', 'Tell me about new messages', 'notify'],
-  ['notifyMeetups', 'Tell me about meetup requests', 'notify'],
+  ['notifyMeetups', 'Tell me about meetup requests and changes', 'notify'],
   ['marketingEmails', 'Send me product news by email', 'notify'],
 ];
 
@@ -67,7 +67,7 @@ function SettingsForm({ me }: { me: Me }) {
       <form onSubmit={form.onSubmit}>
         <fieldset disabled={!canEdit(me)} className="flex flex-col gap-2">
           {boxes('privacy')}
-          <p className="mt-2 text-sm text-muted">Notification choices are saved for later. Nothing sends notifications yet.</p>
+          <p className="mt-2 text-sm text-muted">Notifications appear in the app only; nothing is emailed or pushed. Cancelled meetups are always shown. Product news is not sent yet.</p>
           {boxes('notify')}
           {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
           {form.done && <Alert tone="success">Settings saved.</Alert>}

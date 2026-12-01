@@ -142,7 +142,7 @@ describe('discover', () => {
 describe('matches and chat', () => {
   const match = { matchId, createdAt: '2026-12-01T00:00:00Z', pet: { ...card(), owner: { id: ownerId, displayName: 'Meera' } } };
   const message = (id: string, body: string, isMine: boolean) => ({ id, body, mine: isMine, createdAt: '2026-12-01T00:00:00Z' });
-  const unread = { id: 'n1', matchId, readAt: null };
+  const unread = { id: 'n1', type: 'MATCH_CREATED', matchId, readAt: null };
   const chat = {
     ...signedIn(),
     [`/api/matches/${matchId}`]: ok(match),

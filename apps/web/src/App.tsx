@@ -9,6 +9,7 @@ import { Login } from './pages/Login';
 import { Chat, Matches } from './pages/Matches';
 import { Meetups, NewMeetup } from './pages/Meetups';
 import { NotFound } from './pages/NotFound';
+import { Notifications, useUnread } from './pages/Notifications';
 import { PetDetail } from './pages/PetDetail';
 import { NewPet, Pets } from './pages/Pets';
 import { Profile } from './pages/Profile';
@@ -27,15 +28,23 @@ const NAV = [
 
 export function App() {
   const online = useOnline();
-  const signedIn = !!useMe().data;
+  const me = useMe().data;
+  const signedIn = !!me;
+  const active = me?.status === 'ACTIVE';
+  const unread = useUnread(active).data?.length;
 
   // The padding leaves room on narrow screens for the fixed navigation bar.
   return (
     <div className={`flex min-h-screen flex-col ${signedIn ? 'pb-14 sm:pb-0' : ''}`}>
-      <header className="border-b border-border bg-surface px-4 py-3">
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
         <Link to="/" className="text-lg font-bold text-primary">
           PET Dating App
         </Link>
+        {active && (
+          <NavLink to="/notifications" className="flex min-h-11 items-center underline">
+            Notifications{unread ? <span className="ml-1 font-bold text-primary">({unread} new)</span> : null}
+          </NavLink>
+        )}
       </header>
       {signedIn && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-surface sm:static sm:justify-center sm:border-b sm:border-t-0">
@@ -63,6 +72,7 @@ export function App() {
           <Route path="/matches" element={<RequireOwner>{(me) => <Matches me={me} />}</RequireOwner>} />
           <Route path="/matches/:matchId" element={<RequireOwner>{(me) => <Chat me={me} />}</RequireOwner>} />
           <Route path="/matches/:matchId/meetup" element={<RequireOwner>{(me) => <NewMeetup me={me} />}</RequireOwner>} />
+          <Route path="/notifications" element={<RequireOwner>{(me) => <Notifications me={me} />}</RequireOwner>} />
           <Route path="/meetups" element={<RequireOwner>{(me) => <Meetups me={me} />}</RequireOwner>} />
           <Route path="/profile" element={<RequireOwner>{(me) => <Profile me={me} />}</RequireOwner>} />
           <Route path="/pets" element={<RequireOwner>{(me) => <Pets me={me} />}</RequireOwner>} />

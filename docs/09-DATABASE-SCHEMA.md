@@ -122,6 +122,7 @@ Keep email, phone and verification evidence in appropriately protected records, 
 ### `notifications`
 - `id`, `owner_id`, `type`, `payload_minimized`
 - `read_at`, `created_at`
+- Built: `match_id` is the only payload; types are listed in ADR-022.
 
 ### `subscriptions`
 - `id`, `owner_id`, `provider`, `provider_customer_ref`

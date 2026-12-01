@@ -45,7 +45,7 @@ Implemented 2026-12-01. Uploads send the image bytes as the request body with `C
 
 Implemented 2026-12-01 (ADR-016): `POST /discovery/search` takes `petId`, optional `radiusKm` (5, 15, or 50), `ageBands`, `sizeClasses`, `activityLevels`, `temperament`, and `cursor`. It returns up to 20 cards with a `distanceBand` and `meta.nextCursor`. `409 PET_NOT_DISCOVERABLE` and `409 LOCATION_REQUIRED` explain what the owner must set first. A social intent that offers a pet now needs `acknowledgeDiscoveryNotice: true`.
 
-Added 2026-12-01 (ADR-017): `POST /pets/:petId/like|pass|save` with `{ "targetPetId" }` returns `{ action, matchId }`; `409 ALREADY_MATCHED` and `429 LIKE_LIMIT` apply. `DELETE /pets/:petId/reactions/:targetPetId` takes a decision back. `GET /pets/:petId/saved`, `GET /matches`, `GET /matches/:matchId`, `GET /notifications`, and `POST /notifications/:id/read`.
+Added 2026-12-01 (ADR-017): `POST /pets/:petId/like|pass|save` with `{ "targetPetId" }` returns `{ action, matchId }`; `409 ALREADY_MATCHED` and `429 LIKE_LIMIT` apply. `DELETE /pets/:petId/reactions/:targetPetId` takes a decision back. `GET /pets/:petId/saved`, `GET /matches`, `GET /matches/:matchId`, `GET /notifications`, and `POST /notifications/:id/read`. A notification is `{ id, type, matchId, petName, readAt, createdAt }`; `matchId` and `petName` are null for a cancellation whose match is gone (ADR-022).
 
 Added 2026-12-01 (ADR-018): `POST /matches/:matchId/unmatch`, and `GET` and `POST /matches/:matchId/messages`. A message is `{ id, body, createdAt, mine }`. Sending takes `{ "body" }`; `429 MESSAGE_LIMIT` applies. These replace the proposed `/conversations` routes.
 

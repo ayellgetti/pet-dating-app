@@ -14,6 +14,7 @@ import { pageArgs, toPage } from '../../lib/pagination';
 import { requireAuth } from '../auth/session';
 import { requireActive, visibleMatches } from '../discovery/eligibility';
 import { toPlace } from '../localities/place';
+import { notify } from '../notifications/notify';
 import { cancelOrphanedMeetups, participatedBy, upcoming } from './close';
 
 const changed = () => new HttpError(409, 'MEETUP_CHANGED', 'This plan has changed or can no longer be updated. Review it again.');
@@ -68,9 +69,12 @@ async function findMine(db: Prisma.TransactionClient, id: string, ownerId: strin
   return meetup;
 }
 
-/** Everything that changes a match's plans takes this lock, so two changes cannot interleave. */
+/**
+ * Everything that changes a match's plans takes this lock, so two changes cannot interleave. NO KEY, so
+ * that an automatic cancellation can still write its notice without waiting on this.
+ */
 const lockMatch = (tx: Prisma.TransactionClient, matchId: string) =>
-  tx.$queryRaw`SELECT 1 FROM matches WHERE id = ${matchId}::uuid FOR UPDATE`;
+  tx.$queryRaw`SELECT 1 FROM matches WHERE id = ${matchId}::uuid FOR NO KEY UPDATE`;
 
 async function requireListed(tx: Prisma.TransactionClient, localityId: string) {
   if (!(await tx.locality.findFirst({ where: { id: localityId, active: true }, select: { id: true } }))) {
@@ -79,11 +83,13 @@ async function requireListed(tx: Prisma.TransactionClient, localityId: string) {
   }
 }
 
-/** Writes the transition with the terms as they stood after it. */
+/** Writes the transition with the terms as they stood after it, and tells the other owner. */
 async function record(tx: Prisma.TransactionClient, meetup: Meetup, actorId: string, action: MeetupAction, safety = false) {
   const { id: meetupId, version, startsAt, localityId, placeType } = meetup;
   const safetyVersion = safety ? SAFETY_CHECKLIST.version : null;
   await tx.meetupEvent.create({ data: { meetupId, actorId, action, version, startsAt, localityId, placeType, safetyVersion } });
+  const { ownerAId, ownerBId } = await tx.match.findUniqueOrThrow({ where: { id: meetup.matchId }, select: { ownerAId: true, ownerBId: true } });
+  await notify(tx, `MEETUP_${action}`, meetup.matchId, [ownerAId === actorId ? ownerBId : ownerAId]);
 }
 
 /** Locks the plan's match and returns the plan as it is now, provided the match is still usable. */
