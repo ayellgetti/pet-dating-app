@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { clearableText, pastDate, requiredText } from './fields';
 
+export * from './discovery';
 export * from './legal';
 export * from './localities';
 export * from './pets';

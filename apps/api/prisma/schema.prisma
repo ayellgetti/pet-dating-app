@@ -148,6 +148,7 @@ model Pet {
   reports Report[]
 
   @@index([ownerId])
+  @@index([species, status])
   @@map("pets")
 }
 

@@ -73,7 +73,7 @@ Added 2026-12-01. Details ADR-004.
 - Writing pets or media needs an `ACTIVE` or `RESTRICTED` account.
 - The breeding notice is draft text in `packages/types` and needs legal and veterinary review. A database check keeps breeding `discovery_enabled` false. Acknowledging again does not change an eligibility decision.
 - Uploads are the raw image bytes with an image content type, up to 5 MB: JPEG, PNG, or WebP. They are re-encoded to JPEG at most 2048 pixels on each side.
-- Owners can read their own media in any review state. Other signed-in active accounts can read only the newest approved avatar of a shown profile. Pet photos stay owner-only until a public pet view exists.
+- Owners can read their own media in any review state. Other signed-in active accounts can read only the newest approved avatar of a shown profile. Approved pet photos are also readable through discovery (ADR-016).
 - One avatar waits for review at a time. Owners can delete their own media, which removes the file. Moderators approve or reject media (ADR-011).
 - Optional health or vaccination declarations and per-field privacy are not built.
 
@@ -133,7 +133,7 @@ Added 2026-12-01.
 
 ## ADR-015 Location and distance for discovery
 
-Decided 2026-12-01: option B in `/docs/22-LOCATION-OPTIONS.md`. Choosing a location is built (Phase 2.1); distance and discovery are not.
+Decided 2026-12-01: option B in `/docs/22-LOCATION-OPTIONS.md`. Choosing a location is built (Phase 2.1), and discovery uses distance bands (Phase 2.2, ADR-016).
 
 As built:
 
@@ -162,6 +162,21 @@ Also decided 2026-12-01 (questions 3 to 6 of the options document):
 The GeoNames postal code file was checked on 2026-12-01 and is not accurate enough for the launch cities. The GeoNames gazetteer, a different file, was checked the same day and is usable as a starting point for a curated list. It has not been adopted yet. OpenStreetMap may be able to fill gaps under conditions listed in section 7 of the options document, pending legal confirmation.
 
 Still open: the data source and its licence, which surrounding towns count as part of each launch city, and legal review of location data.
+
+## ADR-016 Social discovery, version 1
+
+Added 2026-12-01.
+
+- Search is social only. There is no breeding search.
+- The searching account must be `ACTIVE`, and the searching pet must itself be `ACTIVE`, offered for social discovery with the current notice, and its owner must have a location.
+- Another pet appears only if it meets the same pet conditions, its owner is `ACTIVE` with a location, no block exists either way, the viewer has never reported that owner, and the distance band is within the radius.
+- Same species only. Species preferences, and therefore cross-species results, are not built.
+- Filters: radius (5, 15, or 50 km), age band, size, activity level, and temperament.
+- Ordering: nearest band first, then pet id. No score and no popularity. Cards list temperament traits shared with the searching pet. The weighted ranking in doc 12 is not built.
+- Cards show approved photos only, the owner's name only for a shown profile, and the area only for a shown profile with location display on. No date of birth, status, coordinates, or breeding information.
+- Offering a pet requires acknowledging the discovery notice, whose wording is a draft. Changing the notice version removes pets from discovery until acknowledged again.
+- Approved pet photos can be read by active accounts that could discover the pet. The radius is not checked for photo requests.
+- Searches are limited to 60 a minute per network address. There is no per-account limit.
 
 ## ADR-004 Pets, media, and intents
 

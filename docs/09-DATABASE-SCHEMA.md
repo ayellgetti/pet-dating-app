@@ -25,7 +25,7 @@
 - `verification_status`
 - `created_at`, `updated_at`
 
-Built in Phase 2.1 (doc 20, ADR-015): `localities` (country, region, city, name, whole-city flag, centre latitude and longitude, source, source reference and date, active), `owner_profiles.locality_id` in place of the typed country, region, and city or area, and `location_changes` (owner and time only). No owner coordinates.
+Built in Phase 2.1 (doc 20, ADR-015): `localities` (country, region, city, name, whole-city flag, centre latitude and longitude, source, source reference and date, active), `owner_profiles.locality_id` in place of the typed country, region, and city or area, and `location_changes` (owner and time only). No owner coordinates. Phase 2.2 added an index on pet species and status; `pet_intents.notice_version` now also records the discovery notice. Pet preferences are still not created.
 
 Keep email, phone and verification evidence in appropriately protected records, not public profile data.
 

@@ -58,5 +58,11 @@ export const updatePetSchema = z
   .strictObject({ ...petFields, name: petFields.name.optional(), status: z.enum(['ACTIVE', 'PAUSED', 'HIDDEN']).optional() })
   .refine((v) => Object.keys(v).length > 0, 'Send at least one field to change.');
 
-export const socialIntentSchema = z.strictObject({ discoveryEnabled: z.boolean() });
+/** Offering a pet for discovery needs the notice acknowledged. Turning it off never does. */
+export const socialIntentSchema = z
+  .strictObject({ discoveryEnabled: z.boolean(), acknowledgeDiscoveryNotice: z.literal(true).optional() })
+  .refine((v) => !v.discoveryEnabled || v.acknowledgeDiscoveryNotice, {
+    message: 'Confirm that you have read the notice.',
+    path: ['acknowledgeDiscoveryNotice'],
+  });
 export const breedingIntentSchema = z.strictObject({ acknowledgeNotice: z.literal(true) });

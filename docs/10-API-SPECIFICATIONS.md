@@ -43,6 +43,8 @@ Implemented 2026-12-01. Uploads send the image bytes as the request body with `C
 - `POST /pets/:petId/pass`
 - `POST /pets/:petId/save`
 
+Implemented 2026-12-01 (ADR-016): `POST /discovery/search` takes `petId`, optional `radiusKm` (5, 15, or 50), `ageBands`, `sizeClasses`, `activityLevels`, `temperament`, and `cursor`. It returns up to 20 cards with a `distanceBand` and `meta.nextCursor`. `409 PET_NOT_DISCOVERABLE` and `409 LOCATION_REQUIRED` explain what the owner must set first. A social intent that offers a pet now needs `acknowledgeDiscoveryNotice: true`. Like, pass, and save are not built.
+
 ### Matches
 - `GET /matches`
 - `GET /matches/:matchId`

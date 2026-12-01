@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   category: 'Choose what this is about.',
   details: 'Keep this under 2000 characters.',
   acknowledgeNotice: 'Confirm that you have read the notice.',
+  acknowledgeDiscoveryNotice: 'Confirm that you have read the notice.',
 };
 
 type Schema<T> = {

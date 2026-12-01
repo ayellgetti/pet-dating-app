@@ -1,4 +1,4 @@
-import { BREEDING_NOTICE, MAX_PETS_PER_OWNER } from '@pet/types';
+import { BREEDING_NOTICE, DISCOVERY_NOTICE, MAX_PETS_PER_OWNER } from '@pet/types';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { prisma } from '../db';
@@ -74,7 +74,7 @@ describe('pet profiles', () => {
 
   test('delete is soft: the pet disappears for the owner but the row is kept', async () => {
     const { cookie, petId } = await ownerWithPet();
-    await send('PUT', `/pets/${petId}/intents/SOCIAL`, cookie, { discoveryEnabled: true });
+    await send('PUT', `/pets/${petId}/intents/SOCIAL`, cookie, { discoveryEnabled: true, acknowledgeDiscoveryNotice: true });
     assert.equal((await send('DELETE', `/pets/${petId}`, cookie)).status, 204);
     assert.equal((await call(`/pets/${petId}`, undefined, { cookie })).status, 404);
     assert.equal((await send('PATCH', `/pets/${petId}`, cookie, { name: 'Ghost' })).status, 404);
@@ -102,7 +102,7 @@ describe('pet profiles', () => {
       ['GET', path],
       ['PATCH', path, { name: 'Stolen' }],
       ['DELETE', path],
-      ['PUT', `${path}/intents/SOCIAL`, { discoveryEnabled: true }],
+      ['PUT', `${path}/intents/SOCIAL`, { discoveryEnabled: true, acknowledgeDiscoveryNotice: true }],
       ['DELETE', `${path}/intents/SOCIAL`],
     ] as const) {
       assert.equal((await send(method, url, ravi.cookie, body)).status, 404, `${method} ${url}`);
@@ -129,13 +129,13 @@ describe('pet profiles', () => {
 describe('intents', () => {
   test('social and breeding are stored separately', async () => {
     const { cookie, petId } = await ownerWithPet();
-    const social = await send('PUT', `/pets/${petId}/intents/SOCIAL`, cookie, { discoveryEnabled: true });
+    const social = await send('PUT', `/pets/${petId}/intents/SOCIAL`, cookie, { discoveryEnabled: true, acknowledgeDiscoveryNotice: true });
     assert.equal(social.status, 200);
     const both = await send('PUT', `/pets/${petId}/intents/BREEDING`, cookie, { acknowledgeNotice: true });
     assert.deepEqual(
       both.body.data.intents.map((i: Record<string, unknown>) => [i.intent, i.discoveryEnabled, i.eligibilityStatus, i.noticeVersion]),
       [
-        ['SOCIAL', true, null, null],
+        ['SOCIAL', true, null, DISCOVERY_NOTICE.version],
         ['BREEDING', false, 'REVIEW_REQUIRED', BREEDING_NOTICE.version],
       ],
     );

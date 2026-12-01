@@ -1,5 +1,5 @@
 import { createQueryClient, setSession } from '@pet/client';
-import { BREEDING_NOTICE } from '@pet/types';
+import { BREEDING_NOTICE, DISCOVERY_NOTICE } from '@pet/types';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { fail, ok, open, owner, signedIn } from './helpers';
@@ -20,7 +20,7 @@ const pet = {
   temperament: ['CALM'],
   bio: null,
   status: 'HIDDEN',
-  intents: [] as { intent: string; discoveryEnabled: boolean }[],
+  intents: [] as { intent: string; discoveryEnabled: boolean; noticeVersion?: string }[],
   photos: [] as { id: string; moderationStatus: string }[],
 };
 const petRoutes = (changes: Partial<typeof pet> = {}) => ({ ...signedIn(), [`/api/pets/${petId}`]: ok({ ...pet, ...changes }), '/api/pets': ok([pet]) });
@@ -153,7 +153,7 @@ describe('pets', () => {
   test('social and breeding are separate, and breeding needs the notice', async () => {
     const { sent, user } = open(`/pets/${petId}`, {
       ...petRoutes(),
-      [`PUT /api/pets/${petId}/intents/SOCIAL`]: ok({ ...pet, intents: [{ intent: 'SOCIAL', discoveryEnabled: true }] }),
+      [`PUT /api/pets/${petId}/intents/SOCIAL`]: ok({ ...pet, intents: [{ intent: 'SOCIAL', discoveryEnabled: true, noticeVersion: DISCOVERY_NOTICE.version }] }),
       [`PUT /api/pets/${petId}/intents/BREEDING`]: ok({ ...pet, intents: [{ intent: 'BREEDING', discoveryEnabled: false }] }),
     });
     await screen.findByRole('heading', { name: 'Biscuit' });
@@ -163,14 +163,25 @@ describe('pets', () => {
     expect(sent).toEqual([]);
 
     await user.click(card(/Social/).getByRole('button', { name: 'Offer for social discovery' }));
+    expect(card(/Social/).getByText('Confirm that you have read the notice.')).toBeTruthy();
+    expect(sent).toEqual([]);
+    expect(card(/Social/).getByText(DISCOVERY_NOTICE.text, { exact: false })).toBeTruthy();
+    await user.click(card(/Social/).getByRole('checkbox', { name: /I understand/ }));
+    await user.click(card(/Social/).getByRole('button', { name: 'Offer for social discovery' }));
     await card(/Social/).findByRole('button', { name: 'Turn social discovery off' });
     await user.click(card(/Breeding/).getByRole('checkbox', { name: 'I have read this notice' }));
     await user.click(card(/Breeding/).getByRole('button', { name: 'Record breeding interest' }));
     expect(await screen.findByText(/Review required/)).toBeTruthy();
     expect(sent.map((s) => [s.path.split('/').pop(), s.body])).toEqual([
-      ['SOCIAL', { discoveryEnabled: true }],
+      ['SOCIAL', { discoveryEnabled: true, acknowledgeDiscoveryNotice: true }],
       ['BREEDING', { acknowledgeNotice: true }],
     ]);
+  });
+
+  test('an outdated discovery notice asks to be confirmed again', async () => {
+    open(`/pets/${petId}`, petRoutes({ intents: [{ intent: 'SOCIAL', discoveryEnabled: true, noticeVersion: 'old' }] }));
+    expect(await screen.findByText(/discovery notice has changed/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Offer for social discovery' })).toBeTruthy();
   });
 
   test('deleting asks first and sends nothing when declined', async () => {

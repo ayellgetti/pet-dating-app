@@ -3,6 +3,7 @@ import {
   createPetSchema,
   createReportSchema,
   deletionRequestSchema,
+  discoverySearchSchema,
   emailOnlySchema,
   loginSchema,
   mediaDecisionSchema,
@@ -58,6 +59,7 @@ const OPERATIONS: Record<string, Operation> = {
   'delete /owners/{id}/block': { summary: 'Unblock an owner', access: 'signed in', success: 204 },
 
   'get /localities': { summary: 'Places an owner can choose, without coordinates', access: 'signed in' },
+  'post /discovery/search': { summary: 'Social discovery near your location', access: 'active owner', body: discoverySearchSchema },
 
   'get /pets': { summary: 'Your pets', access: 'signed in' },
   'post /pets': { summary: 'Add a pet', access: 'verified owner', body: createPetSchema, success: 201 },

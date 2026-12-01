@@ -17,7 +17,7 @@ export type Pet = {
   temperament: string[];
   bio: string | null;
   status: 'ACTIVE' | 'PAUSED' | 'HIDDEN';
-  intents: { intent: 'SOCIAL' | 'BREEDING'; discoveryEnabled: boolean }[];
+  intents: { intent: 'SOCIAL' | 'BREEDING'; discoveryEnabled: boolean; noticeVersion: string | null }[];
   photos: Media[];
 };
 
