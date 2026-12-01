@@ -25,7 +25,7 @@ Slice status:
 | 5c. CRM PWA: staff sign-in, report queue, media review, audit log | Done 2026-12-01 |
 | 5d. Marketing PWA with draft legal pages, and OpenAPI with Swagger UI | Done 2026-12-01 |
 
-All slices are built, and the exit criteria below are covered by automated tests with a partial browser pass. Phase 1 awaits the owner's review. Open before any launch: legal text, account actions for moderators, staff multi-factor sign-in, a real email provider, hosting, data retention, and the remaining review findings.
+All slices are built, and the exit criteria below are covered by automated tests with a partial browser pass. Phase 1 awaits the owner's review. Open before any launch: legal text, the remaining account actions for moderators (suspend and restore were added 2026-12-01, ADR-021), a support route for suspended owners, staff multi-factor sign-in, a real email provider, hosting, data retention, and the remaining review findings.
 
 Planned scope:
 

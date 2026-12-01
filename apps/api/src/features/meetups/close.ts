@@ -9,16 +9,20 @@ export const participatedBy = (ownerId: string): Prisma.MeetupWhereInput => ({
   match: { OR: [{ ownerAId: ownerId }, { ownerBId: ownerId }] },
 });
 
+/** Calls off every upcoming plan of an owner, for when their account stops being usable. */
+export const cancelMeetupsOf = (ownerId: string) => cancelUpcoming(participatedBy(ownerId));
+
 /**
  * Cancels this owner's upcoming plans whose match they can no longer use (block, report, unmatch,
  * suspension, hidden pet). It is written down, so lifting a block never brings a meeting back.
  * Called when one of those happens through the API, and again before plans are read or answered.
  */
-export async function cancelOrphanedMeetups(ownerId: string) {
-  const orphaned = await prisma.meetup.findMany({
-    where: { AND: [upcoming(), participatedBy(ownerId), { match: { NOT: visibleMatches(ownerId) } }] },
-  });
-  for (const { id, version, startsAt, localityId, placeType } of orphaned) {
+export const cancelOrphanedMeetups = (ownerId: string) =>
+  cancelUpcoming({ AND: [participatedBy(ownerId), { match: { NOT: visibleMatches(ownerId) } }] });
+
+async function cancelUpcoming(which: Prisma.MeetupWhereInput) {
+  const rows = await prisma.meetup.findMany({ where: { AND: [upcoming(), which] } });
+  for (const { id, version, startsAt, localityId, placeType } of rows) {
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.meetup.updateMany({ where: { AND: [{ id }, upcoming()] }, data: { status: 'CANCELLED' } });
       if (count) {

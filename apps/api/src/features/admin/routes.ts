@@ -1,4 +1,11 @@
-import { mediaDecisionSchema, pageQuerySchema, REPORT_TRANSITIONS, reportQuerySchema, reportStatusSchema } from '@pet/types';
+import {
+  mediaDecisionSchema,
+  pageQuerySchema,
+  REPORT_TRANSITIONS,
+  reportQuerySchema,
+  reportStatusSchema,
+  suspensionSchema,
+} from '@pet/types';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { prisma } from '../../db';
 import type { Prisma, StaffRole } from '../../generated/prisma/client';
@@ -7,6 +14,7 @@ import { pageArgs, toPage } from '../../lib/pagination';
 import { audit } from '../audit/audit';
 import { requireAuth } from '../auth/session';
 import { sendStoredImage } from '../media/storage';
+import { cancelMeetupsOf } from '../meetups/close';
 
 /** Roles are read from the database on every request. Nothing the client sends can add one. */
 const requireRole = (...roles: StaffRole[]) => async (req: Request, _res: Response, next: NextFunction) => {
@@ -81,6 +89,47 @@ export function createAdminRouter() {
       await audit(tx, { actorId, action: 'report.status', targetType: 'report', targetId: id, metadata: { from, to: status } });
     });
     res.json({ data: { id, status } });
+  });
+
+  // Done from a case, so it always has a report, a reason and a place in that case's history.
+  router.post('/admin/reports/:id/suspension', ...moderator, async (req, res) => {
+    const id = uuidParam(req.params.id);
+    const { suspended, reason, evidenceRef } = parse(suspensionSchema, req.body);
+    const actorId = req.user!.id;
+    const account = await prisma.$transaction(async (tx) => {
+      const report = await tx.report.findFirst({ where: { id, ...reportsFor(actorId) }, select: { status: true, targetOwnerId: true } });
+      if (!report) throw notFound();
+      const userId = report.targetOwnerId;
+      if (!userId) throw conflict();
+      // A case that found nothing wrong, or is over, is no ground for a new suspension. Restoring is always possible.
+      if (suspended && (report.status === 'NO_VIOLATION' || report.status === 'CLOSED')) throw conflict();
+      // Locked, so what is restored cannot change between reading and writing it.
+      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { status: true, emailVerifiedAt: true, deletionRequestedAt: true, roles: true },
+      });
+      if (user.roles.length && !(await tx.roleAssignment.findFirst({ where: { userId: actorId, role: 'ADMIN' } }))) {
+        throw new HttpError(403, 'FORBIDDEN', 'Only an administrator can suspend or restore a staff account.');
+      }
+      if (user.status === 'DELETED' || (user.status === 'SUSPENDED') === suspended) throw conflict();
+      // shortcut: nothing sets RESTRICTED yet. Once something does, remember the status held before suspension.
+      const restored = user.deletionRequestedAt ? 'DELETION_REQUESTED' : user.emailVerifiedAt ? 'ACTIVE' : 'PENDING_VERIFICATION';
+      const status = suspended ? 'SUSPENDED' : restored;
+      await tx.user.update({ where: { id: userId }, data: { status } });
+      // Restoring must not bring old sign-ins back to life.
+      if (suspended) await tx.session.deleteMany({ where: { userId } });
+      const accountAction = suspended ? 'SUSPENDED' : 'RESTORED';
+      await tx.reportAction.create({
+        data: { reportId: id, actorId, fromStatus: report.status, toStatus: report.status, accountAction, reason, evidenceRef },
+      });
+      const action = `account.${accountAction.toLowerCase()}`;
+      await audit(tx, { actorId, action, targetType: 'user', targetId: userId, metadata: { reportId: id } });
+      return { id: userId, status };
+    });
+    // The other owner must not be left expecting a meeting.
+    if (suspended) await cancelMeetupsOf(account.id);
+    res.json({ data: account });
   });
 
   router.get('/admin/media', ...moderator, async (req, res) => {

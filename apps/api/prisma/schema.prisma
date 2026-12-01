@@ -395,12 +395,19 @@ model Report {
   @@map("reports")
 }
 
+enum AccountAction {
+  SUSPENDED
+  RESTORED
+}
+
 model ReportAction {
   id          String       @id @default(uuid()) @db.Uuid
   reportId    String       @map("report_id") @db.Uuid
   actorId     String       @map("actor_id") @db.Uuid
   fromStatus  ReportStatus @map("from_status")
   toStatus    ReportStatus @map("to_status")
+  /// Set when the entry suspended or restored the reported owner. The case status is then unchanged.
+  accountAction AccountAction? @map("account_action")
   reason      String
   evidenceRef String?      @map("evidence_ref")
   createdAt   DateTime     @default(now()) @map("created_at")

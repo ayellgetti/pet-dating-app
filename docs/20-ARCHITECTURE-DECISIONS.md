@@ -225,10 +225,22 @@ Added 2026-12-01.
 - Confirmation needs both owners: one proposes, the other accepts, and each acknowledges the safety checklist, whose wording is a draft. A new time or place is a new proposal. Answers name the version they saw.
 - Stored statuses are `PROPOSED`, `CONFIRMED`, `DECLINED`, and `CANCELLED`. "Completed" and "no-show" in doc 05 are not statuses: each owner's private feedback records what happened. Every transition is kept with its time and terms.
 - Either owner can cancel an upcoming plan from any signed-in account.
-- Block, report, and unmatch cancel upcoming plans at once. Suspension or a hidden pet cancels them when the other owner next reads or answers plans. Cancellation is permanent. Both owners still see that the plan is off. The only thing the plan then says about the other side is their opaque account id, so a safety concern can still be reported after blocking (added in 3.2).
+- Block, report, unmatch, and suspension by a moderator (ADR-021) cancel upcoming plans at once. A hidden pet cancels them when the other owner next reads or answers plans. Cancellation is permanent. Both owners still see that the plan is off. The only thing the plan then says about the other side is their opaque account id, so a safety concern can still be reported after blocking (added in 3.2).
 - Feedback (met, other did not show, did not happen, and whether it felt safe) is private to its author. Safety concerns go through a report (`UNSAFE_MEETUP`). Staff have no meetup or feedback view yet.
 - No meetup notifications or reminders yet. `notifyMeetups` is stored but nothing uses it.
 - Owner screens (3.2): plans are listed at `/meetups`, reached from Matches and from a chat, not from the bottom bar. A chat shows the coming plan, checked every 30 seconds. Times are shown and entered in the device's time zone and stored as instants.
+
+## ADR-021 Account suspension
+
+Added 2026-12-01.
+
+- Moderators and administrators suspend or restore the owner a report is about (for a pet report, the pet's owner), from that case, with a reason and an optional evidence reference. The rule that staff never handle a case they filed or are named in applies.
+- Only an administrator can suspend or restore an account that holds a staff role.
+- No suspension from a case that is `CLOSED` or `NO_VIOLATION`. Restoring is allowed from any case about that owner, so an appeal can be honoured later.
+- Suspension ends every session, refuses sign-in, removes the owner from discovery, matches, and chat, and cancels their upcoming meetups. It does not delete anything. It has no end date.
+- Restoring returns the account to deletion requested, active, or pending verification. Cancelled meetups stay cancelled. `RESTRICTED` is not remembered, because nothing sets it yet.
+- Each change is an entry in the case history (`report_actions.account_action`, case status unchanged) and an audit log row with the case id. The reason is not copied into the audit log.
+- Not built: warning, discovery or messaging restriction, timed suspension, telling the owner, and appeals. A suspended owner cannot sign in, so they cannot request account deletion in the app. A support route for that and for appeals is needed before launch.
 
 ## ADR-004 Pets, media, and intents
 

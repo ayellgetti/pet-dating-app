@@ -137,6 +137,62 @@ describe('reports', () => {
   });
 });
 
+describe('account suspension', () => {
+  const path = `/api/admin/reports/${reportId}`;
+
+  test('needs a reason and a confirmation, then shows the account suspended and can restore it', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const routes: Record<string, Reply> = { ...moderator, [path]: ok(detail), [`POST ${path}/suspension`]: ok({}) };
+    const { writes, user } = open(`/reports/${reportId}`, routes);
+    const suspend = await screen.findByRole('button', { name: 'Suspend account' });
+    await user.click(suspend);
+    expect(screen.getByText('Give a reason for this.')).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Reason for suspending'), 'Threats');
+    await user.click(suspend);
+    expect(writes()).toEqual([]);
+
+    confirm.mockReturnValue(true);
+    const entry = { id: 'a', actorId: 'aaaaaaaa-1', fromStatus: 'NEW', toStatus: 'NEW', evidenceRef: null, createdAt: summary.createdAt };
+    routes[path] = ok({
+      ...detail,
+      targetOwner: { ...detail.targetOwner, status: 'SUSPENDED' },
+      actions: [{ ...entry, accountAction: 'SUSPENDED', reason: 'Threats' }],
+    });
+    await user.click(suspend);
+    expect(await screen.findByRole('button', { name: 'Restore account' })).toBeTruthy();
+    expect(screen.getByText('Account suspended')).toBeTruthy();
+    expect(writes()[0]?.body).toEqual({ suspended: true, reason: 'Threats', evidenceRef: null });
+
+    await user.type(screen.getByLabelText('Reason for restoring'), 'Appeal');
+    await user.click(screen.getByRole('button', { name: 'Restore account' }));
+    await waitFor(() => expect(writes()[1]?.body).toEqual({ suspended: false, reason: 'Appeal', evidenceRef: null }));
+  });
+
+  test('a refusal is shown', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const { user } = open(`/reports/${reportId}`, {
+      ...moderator,
+      [path]: ok(detail),
+      [`POST ${path}/suspension`]: fail(403, 'FORBIDDEN', 'Only an administrator can suspend or restore a staff account.'),
+    });
+    await user.type(await screen.findByLabelText('Reason for suspending'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Suspend account' }));
+    expect(await screen.findByText(/Only an administrator/)).toBeTruthy();
+  });
+
+  test('is not offered on a closed case, nor without an owner', async () => {
+    open(`/reports/${reportId}`, { ...moderator, [path]: ok({ ...detail, status: 'CLOSED' }) });
+    expect(await screen.findByText(/cannot be suspended from a case/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Suspend account' })).toBeNull();
+    cleanup();
+    open(`/reports/${reportId}`, { ...moderator, [path]: ok({ ...detail, targetOwnerId: null, targetOwner: null }) });
+    expect(await screen.findByText('This is about the platform.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Account' })).toBeNull();
+  });
+});
+
 describe('photo review', () => {
   const item = { id: 'ffffffff-6', ownerId: 'dddddddd-4', petId: null, kind: 'AVATAR', createdAt: '2026-12-01T00:00:00Z' };
   const routes = (decision: Reply) => ({ ...moderator, '/api/admin/media': ok([item]), [`POST /api/admin/media/${item.id}/decision`]: decision });
