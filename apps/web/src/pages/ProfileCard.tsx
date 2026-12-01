@@ -2,7 +2,7 @@ import type { PublicProfile } from '../session';
 
 /** An owner as other people see them. */
 export function ProfileCard({ profile }: { profile: PublicProfile }) {
-  const place = [profile.cityOrArea, profile.region, profile.countryCode].filter(Boolean).join(', ');
+  const place = [profile.locality, profile.city, profile.region].filter(Boolean).join(', ');
   return (
     <div className="flex flex-col gap-2">
       {profile.avatarId && (

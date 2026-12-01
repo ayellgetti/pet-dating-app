@@ -7,6 +7,7 @@
     "dev": "NODE_ENV=development tsx watch src/server.ts",
     "typecheck": "prisma generate && tsc -p .",
     "role": "tsx src/scripts/role.ts",
+    "localities": "tsx src/scripts/localities.ts",
     "test": "sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; export DATABASE_URL=$TEST_DATABASE_URL; prisma migrate deploy && tsx --test --test-concurrency=1 src/tests/*.test.ts'",
     "postinstall": "prisma generate"
   },

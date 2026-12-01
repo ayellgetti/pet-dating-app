@@ -22,7 +22,7 @@ Handled through the selected auth provider:
 
 Implemented 2026-12-01. `GET /me` and `PATCH /me` return the account, its settings, `visibleToOthers`, and `publicPreview`. `PATCH /me` accepts `displayName`, `bio`, `countryCode`, `region`, `cityOrArea`, `preferredLanguage`, `profileVisible`, `showLocation`, `notifyMatches`, `notifyMessages`, `notifyMeetups`, and `marketingEmails`, and rejects other fields. Access rules are in `/docs/20-ARCHITECTURE-DECISIONS.md`, ADR-009.
 
-Planned for Phase 2 (ADR-015): a locality lookup, and `localityId` in place of `cityOrArea` on `PATCH /me`. Discovery returns distance bands, never coordinates or exact distances.
+Changed 2026-12-01 (ADR-015): `GET /localities` lists places. `PATCH /me` takes `localityId` (or null) and no longer accepts `countryCode`, `region`, or `cityOrArea`; a fourth change in 24 hours returns `429 LOCATION_CHANGE_LIMIT`. `GET /me` returns `localityId` and `location`; a public profile with location display on includes `countryCode`, `region`, `city`, and `locality`. Discovery will return distance bands, never coordinates or exact distances.
 
 ### Pets
 - `GET /pets`

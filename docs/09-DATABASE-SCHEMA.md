@@ -25,7 +25,7 @@
 - `verification_status`
 - `created_at`, `updated_at`
 
-Planned for Phase 2 (doc 20, ADR-015): a `localities` table (`id`, `country_code`, `region`, `city`, `name`, centre `latitude` and `longitude`, `source`, `source_date`), and `owner_profiles.locality_id` in place of free-text `city_or_area`. No owner coordinates.
+Built in Phase 2.1 (doc 20, ADR-015): `localities` (country, region, city, name, whole-city flag, centre latitude and longitude, source, source reference and date, active), `owner_profiles.locality_id` in place of the typed country, region, and city or area, and `location_changes` (owner and time only). No owner coordinates.
 
 Keep email, phone and verification evidence in appropriately protected records, not public profile data.
 

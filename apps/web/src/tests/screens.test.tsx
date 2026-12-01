@@ -28,15 +28,50 @@ const card = (name: RegExp) => within(screen.getByRole('region', { name }));
 const confirmWith = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer);
 
 describe('profile', () => {
-  test('saving sends trimmed fields, with blank ones as null', async () => {
-    const { sent, user } = open('/profile', { ...signedIn({ bio: 'old' }), 'PATCH /api/me': ok(owner) });
-    await user.clear(await screen.findByLabelText('About you (optional)'));
-    await user.type(screen.getByLabelText('Country code (optional)'), 'in');
+  const places = [
+    { id: otherId, city: 'Pune', name: 'Pune', isCityWide: true, source: 'GeoNames (CC BY 4.0)' },
+    { id: petId, city: 'Pune', name: 'Baner', isCityWide: false, source: 'GeoNames (CC BY 4.0)' },
+  ];
+
+  test('saving sends trimmed fields and the chosen place, with the data credit shown', async () => {
+    const { sent, user } = open('/profile', { ...signedIn({ bio: 'old' }), '/api/localities': ok(places), 'PATCH /api/me': ok(owner) });
+    await user.selectOptions(await screen.findByLabelText('Where are you? (optional)'), 'Pune: Baner');
+    expect(screen.getByRole('option', { name: 'Pune (whole city)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'GeoNames' }).getAttribute('href')).toBe('https://www.geonames.org');
+    await user.clear(screen.getByLabelText('About you (optional)'));
     await user.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(await screen.findByText('Profile saved.')).toBeTruthy();
-    expect(sent).toEqual([
-      { method: 'PATCH', path: '/api/me', body: { displayName: 'Asha', bio: null, countryCode: 'IN', region: null, cityOrArea: null } },
-    ]);
+    expect(sent).toEqual([{ method: 'PATCH', path: '/api/me', body: { displayName: 'Asha', bio: null, localityId: petId } }]);
+  });
+
+  test('if places cannot be loaded, saving leaves the chosen one alone', async () => {
+    const location = { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', locality: 'Baner' };
+    const { sent, user } = open('/profile', { ...signedIn({ localityId: petId, location }), 'PATCH /api/me': ok(owner) });
+    expect(await screen.findByText(/We could not load the list of places/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    await screen.findByText('Profile saved.');
+    expect(sent[0]?.body).toEqual({ displayName: 'Asha', bio: null });
+  });
+
+  test('a retired place stays selected, and an empty list says so', async () => {
+    const location = { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', locality: 'Old Area' };
+    open('/profile', { ...signedIn({ localityId: petId, location }), '/api/localities': ok([]) });
+    const select = (await screen.findByLabelText('Where are you? (optional)')) as HTMLSelectElement;
+    expect(select.value).toBe(petId);
+    expect(screen.getByRole('option', { name: 'Pune: Old Area (no longer offered)' })).toBeTruthy();
+  });
+
+  test('with no places at all the form says so', async () => {
+    open('/profile', { ...signedIn(), '/api/localities': ok([]) });
+    expect(await screen.findByText('No places are available to choose yet.')).toBeTruthy();
+  });
+
+  test('the daily change limit is explained', async () => {
+    const message = 'You can change your location 3 times in 24 hours. Try again later.';
+    const { user } = open('/profile', { ...signedIn(), '/api/localities': ok(places), 'PATCH /api/me': fail(429, 'LOCATION_CHANGE_LIMIT', message) });
+    await user.selectOptions(await screen.findByLabelText('Where are you? (optional)'), 'Pune: Baner');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect(await screen.findByText(message)).toBeTruthy();
   });
 
   test('public display and marketing start unticked and are saved only when the owner ticks them', async () => {

@@ -54,6 +54,7 @@ model User {
   blocksReceived  Block[]          @relation("blocked")
   reportsMade     Report[]         @relation("reporter")
   reportsReceived Report[]         @relation("reported")
+  locationChanges LocationChange[]
 
   @@map("users")
 }
@@ -194,9 +195,8 @@ model OwnerProfile {
   displayName       String   @map("display_name")
   preferredLanguage String   @default("en") @map("preferred_language")
   bio               String?
-  countryCode       String?  @map("country_code")
-  region            String?
-  cityOrArea        String?  @map("city_or_area")
+  /// Chosen by the owner. The only location held: no owner coordinates.
+  localityId        String?  @map("locality_id") @db.Uuid
   // Public display and marketing are opt-in.
   profileVisible    Boolean  @default(false) @map("profile_visible")
   showLocation      Boolean  @default(false) @map("show_location")
@@ -207,9 +207,48 @@ model OwnerProfile {
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locality Locality? @relation(fields: [localityId], references: [id], onDelete: Restrict)
+
+  @@index([localityId])
+  @@map("owner_profiles")
+}
+
+/// A neighbourhood or whole city with one centre point. Coordinates never leave the server.
+model Locality {
+  id          String    @id @default(uuid()) @db.Uuid
+  countryCode String    @map("country_code")
+  region      String
+  city        String
+  name        String
+  isCityWide  Boolean   @default(false) @map("is_city_wide")
+  latitude    Float
+  longitude   Float
+  /// Required attribution, for example "GeoNames (CC BY 4.0)".
+  source      String
+  sourceRef   String?   @map("source_ref")
+  sourceDate  DateTime? @map("source_date") @db.Date
+  /// Inactive places cannot be newly chosen.
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  owners OwnerProfile[]
+
+  @@unique([countryCode, city, name])
+  @@map("localities")
+}
+
+/// When an owner changed locality, to enforce the daily limit. Deliberately does not record where.
+model LocationChange {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("owner_profiles")
+  @@index([userId, createdAt])
+  @@map("location_changes")
 }
 
 model Consent {

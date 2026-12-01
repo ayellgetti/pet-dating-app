@@ -57,6 +57,8 @@ const OPERATIONS: Record<string, Operation> = {
   'post /owners/{id}/block': { summary: 'Block an owner', access: 'signed in', success: 204 },
   'delete /owners/{id}/block': { summary: 'Unblock an owner', access: 'signed in', success: 204 },
 
+  'get /localities': { summary: 'Places an owner can choose, without coordinates', access: 'signed in' },
+
   'get /pets': { summary: 'Your pets', access: 'signed in' },
   'post /pets': { summary: 'Add a pet', access: 'verified owner', body: createPetSchema, success: 201 },
   'get /pets/{petId}': { summary: 'One of your pets', access: 'signed in' },

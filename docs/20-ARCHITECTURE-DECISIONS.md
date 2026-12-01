@@ -133,7 +133,15 @@ Added 2026-12-01.
 
 ## ADR-015 Location and distance for discovery
 
-Decided 2026-12-01: option B in `/docs/22-LOCATION-OPTIONS.md`. Not built.
+Decided 2026-12-01: option B in `/docs/22-LOCATION-OPTIONS.md`. Choosing a location is built (Phase 2.1); distance and discovery are not.
+
+As built:
+
+- `owner_profiles.locality_id` replaced the typed country, region, and city or area. The migration discards the old text.
+- `GET /localities` lists active places without coordinates. Responses describe a chosen place as country, region, city, and locality.
+- Choosing a different place counts toward the limit; choosing the same one or removing it does not. Only the time of each change is kept, for 24 hours.
+- `pnpm --filter @pet/api localities` imports a list, and only rows marked `approve = yes`. Rows marked `no` are switched off. Unapproved rows load only with `NODE_ENV=development` and `--include-unapproved`.
+- The profile screen credits GeoNames when its places are offered.
 
 - Owners choose a locality from a table the server holds. Each locality has one centre point.
 - Distance is calculated between locality centres, stored and compared in metres, and shown only as a band. No response contains coordinates.

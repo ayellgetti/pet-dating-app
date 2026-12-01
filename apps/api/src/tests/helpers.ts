@@ -30,7 +30,7 @@ export async function restartServer() {
 /** Call once per test file: a clean database and a fresh app (so fresh rate limits) for every test. */
 export function useTestServer() {
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe('TRUNCATE users, email_outbox, audit_logs CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE users, email_outbox, audit_logs, localities CASCADE');
     for (const file of readdirSync(uploadDir)) rmSync(join(uploadDir, file));
     await restartServer();
   });

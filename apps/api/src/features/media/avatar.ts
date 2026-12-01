@@ -8,6 +8,7 @@ export const findShownProfile = (ownerId: string, viewerId: string) =>
       profileVisible: true,
       user: { status: 'ACTIVE', blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } } },
     },
+    include: { locality: true },
   });
 
 /** The newest approved avatar. Whether others may see it also depends on findShownProfile. */
