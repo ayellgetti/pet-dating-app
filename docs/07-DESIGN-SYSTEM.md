@@ -95,7 +95,7 @@ Only fonts already on the device are used: Avenir Next on Apple devices, otherwi
 ## 6. Spacing, shape, and depth
 
 - Spacing follows Tailwind's 4px scale. Page gutter 16px; gap between blocks 16px.
-- Page width: 448px (`max-w-md`) for owner screens, 768px (`max-w-3xl`) for staff and website pages.
+- Page width: 448px (`max-w-md`) for owner screens, 768px (`max-w-3xl`) for staff pages and the website's text pages, 1152px (`max-w-6xl`) for the website start page, header, and footer.
 
 | Shape | Class | Used for |
 |---|---|---|
@@ -124,6 +124,8 @@ Only fonts already on the device are used: Avenir Next on Apple devices, otherwi
 | Header | Paw mark and name; round bell button with unread count; on Discover, a small filter icon beside it. Absent on the welcome, log-in, and sign-up screens |
 | Bottom bar (phones) | Discover, Matches, **My pets** raised in the middle, Profile, Safety; icon and label. Selected: bold pink |
 | Top bar (wide screens) | Same links in a row; selected one has a soft pink pill |
+| Website header and footer | Header stays at the top. From 768px the links sit in a row; below it a Menu button opens them in a column, and it closes on a choice or Escape. Footer: Explore, Your account, and Legal in one, two, or four columns |
+| Website start page | Steps run downwards on narrow screens and across from 1024px; the safety points and meetup checklist sit side by side |
 | Welcome | Full pink gradient, large paw, headline at the lower left, outlined Log in and white Sign up |
 | Log in and sign up | Back arrow and screen name, large title with one line under it, pill fields. Log in: forgot link, "or", Sign up with email. Sign up: repeated password, date of birth, three consent boxes |
 | Discover grid | Two tiles to a row: 3:4 picture, Social badge, name and distance over a dark shade, round Pass and Like beneath. Tapping the picture opens the pet's profile |

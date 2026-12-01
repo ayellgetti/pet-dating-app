@@ -51,6 +51,8 @@ All notable project changes should be recorded here.
 - 2026-12-01: `GET /api/matches` adds `lastMessage`, and `GET /api/notifications` adds `petPhotoId`.
 - 2026-12-01: `AUTO_VERIFY_EMAIL=true` lets new accounts log in without email verification, in development only.
 - 2026-12-01: `docker compose` can run the API, owner app, moderator app, and website for local development.
+- 2026-12-01: new marketing start page: steps to a first meetup, kinds of pet, social and breeding, safety, and common questions.
+- 2026-12-01: website menu for phones and wide screens, new footer, wider desktop layout, and the meetup checklist on the start page. The Safety page now says that a distance range is shown for pets in social discovery.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed
