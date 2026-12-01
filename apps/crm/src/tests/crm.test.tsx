@@ -97,18 +97,20 @@ describe('layout', () => {
   test('an administrator sees grouped screens and who is signed in', async () => {
     open('/reports', { ...queue, '/api/me': staff(['ADMIN']) });
     await screen.findByText('No reports here.');
-    expect(links('Moderation')).toEqual(['Reports', 'Photos']);
+    expect(links('Manage')).toEqual(['Dashboard', 'Reports', 'Photos']);
     expect(links('Administration')).toEqual(['Deletion requests', 'Audit log']);
     expect(menu().getByRole('link', { name: 'Reports' }).getAttribute('aria-current')).toBe('page');
     const account = screen.getByRole('group', { name: 'Signed in' });
-    expect(account.textContent).toContain('mod@example.test');
+    expect(account.textContent).toContain('Mod');
     expect(account.textContent).toContain('Administrator');
     expect(within(account).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
-  test('a moderator has no administration group', async () => {
-    open('/reports', { ...queue, ...moderator });
+  test('a moderator has no dashboard and no administration group', async () => {
+    open('/', { ...queue, ...moderator });
+    // A moderator's start page is the queue.
     await screen.findByText('No reports here.');
+    expect(links('Manage')).toEqual(['Reports', 'Photos']);
     expect(menu().queryByRole('list', { name: 'Administration' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Signed in' }).textContent).toContain('Moderator');
   });
@@ -124,6 +126,26 @@ describe('layout', () => {
     fireEvent.click(menuButton());
     fireEvent.click(menu().getByRole('link', { name: 'Photos' }));
     expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('breadcrumbs show where you are', async () => {
+    open(`/reports/${reportId}`, { ...moderator, [`/api/admin/reports/${reportId}`]: ok(detail) });
+    await screen.findByText('Sent rude messages.');
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(crumbs.getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe('/reports');
+    expect(crumbs.getByText('Case').getAttribute('aria-current')).toBe('page');
+  });
+
+  test('the side menu can be narrowed, keeps its names, and remembers', async () => {
+    localStorage.clear();
+    const { user } = open('/reports', { ...queue, ...moderator });
+    await user.click(await screen.findByRole('button', { name: 'Narrow the menu' }));
+    expect(screen.getByRole('button', { name: 'Widen the menu' })).toBeTruthy();
+    expect(menu().getByRole('link', { name: 'Photos' })).toBeTruthy();
+    cleanup();
+    open('/reports', { ...queue, ...moderator });
+    expect(await screen.findByRole('button', { name: 'Widen the menu' })).toBeTruthy();
+    localStorage.clear();
   });
 
   test('the sign-in screen has no menu', async () => {
@@ -347,4 +369,74 @@ test('administrators read the audit log, including server commands', async () =>
   });
   expect(await screen.findByRole('cell', { name: 'role.grant' })).toBeTruthy();
   expect(screen.getByRole('cell', { name: 'Server command' })).toBeTruthy();
+});
+
+describe('dashboard', () => {
+  const count = (total: number, last7: number, previous7: number) => ({ total, last7, previous7 });
+  const overview = {
+    totals: { owners: count(40, 6, 4), pets: count(35, 3, 6), matches: count(9, 2, 0), messages: count(120, 0, 0) },
+    series: [
+      { start: '2026-11-30', owners: 2, matches: 0 },
+      { start: '2026-12-01', owners: 4, matches: 1 },
+    ],
+    species: [{ species: 'DOG', count: 30 }, { species: 'CAT', count: 5 }],
+    cities: [{ city: 'Mumbai', count: 25 }],
+    waiting: { reports: 3, photos: 1, deletionRequests: 0 },
+  };
+  const routes = {
+    '/api/me': staff(['ADMIN']),
+    '/api/admin/overview?period=daily': ok(overview),
+    '/api/admin/overview?period=weekly': ok({ ...overview, series: [{ start: '2026-11-30', owners: 6, matches: 1 }] }),
+  };
+  const card = (name: string) => screen.getByRole('group', { name }).textContent;
+
+  test('is where an administrator starts, with each count compared with the week before', async () => {
+    open('/', routes);
+    await screen.findByRole('group', { name: 'New owners' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy();
+    expect(card('New owners')).toContain('6');
+    expect(card('New owners')).toContain('Up 50%');
+    expect(card('New owners')).toContain('40 in total');
+    expect(card('New pets')).toContain('Down 50%');
+    // No percentage can be worked out from nothing.
+    expect(card('New matches')).toContain('None the week before');
+    expect(card('Messages sent')).toContain('Same as the week before');
+  });
+
+  test('the chart has a legend and the same numbers as a table, by day, week or month', async () => {
+    const { calls, user } = open('/dashboard', routes);
+    const chart = within(await screen.findByRole('region', { name: 'Activity' }));
+    expect(chart.getByRole('list', { name: 'Legend' }).textContent).toContain('New owners');
+    const rows = () => chart.getAllByRole('row').slice(1).map((row) => row.textContent);
+    expect(rows()).toEqual(['30 Nov20', '1 Dec41']);
+    expect(chart.getByRole('button', { name: 'Daily' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(chart.getByRole('button', { name: 'Weekly' }));
+    await waitFor(() => expect(rows()).toEqual(['30 Nov61']));
+    expect(calls.some((c) => c.url === '/api/admin/overview?period=weekly')).toBe(true);
+  });
+
+  test('arrow keys read the chart point by point', async () => {
+    open('/dashboard', routes);
+    const plot = await screen.findByRole('group', { name: /Use the arrow keys/ });
+    fireEvent.focus(plot);
+    const readout = () => screen.getByRole('status').textContent;
+    expect(readout()).toBe('1 Dec: 4 new owners, 1 new match');
+    fireEvent.keyDown(plot, { key: 'ArrowLeft' });
+    expect(readout()).toBe('30 Nov: 2 new owners, 0 new matches');
+  });
+
+  test('shows what waits for staff, and who is on the app', async () => {
+    open('/dashboard', routes);
+    const waiting = within(await screen.findByRole('region', { name: 'Waiting for staff' }));
+    expect(waiting.getByRole('link', { name: /Open reports/ }).getAttribute('href')).toBe('/reports');
+    expect(waiting.getByRole('link', { name: /Open reports/ }).textContent).toContain('3');
+    expect(screen.getByRole('region', { name: 'Pets by kind' }).textContent).toContain('Dog30');
+    expect(screen.getByRole('region', { name: 'Owners by city' }).textContent).toContain('Mumbai25');
+  });
+
+  test('is for administrators: a moderator sees no access and nothing is requested', async () => {
+    const { calls } = open('/dashboard', moderator);
+    expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
+    expect(calls.map((c) => c.url)).toEqual(['/api/me']);
+  });
 });

@@ -290,6 +290,17 @@ Added 2026-12-01.
 - It is accepted only with `NODE_ENV=development`. Otherwise the API refuses to start and refuses registration, because anyone could hold a verified account on someone else's address.
 - The registration answer is the same for new and already registered addresses, and adds `verified: true` so the app can say to log in. It changes nothing for accounts made earlier. Any other value keeps verification by email.
 
+## ADR-026 Administrator dashboard
+
+Added 2026-12-01.
+
+- `GET /api/admin/overview?period=daily|weekly|monthly` is for administrators. It returns counts only: owners, pets, matches, and messages (total, last 7 days, the 7 before), new owners and matches over 30 days, 12 weeks, or 12 months, pets by species, owners by city, and what waits for that member of staff.
+- Dates are grouped in UTC. Weeks start on Monday. Deleted pets are not counted. Account counts include staff and accounts not yet verified.
+- The waiting numbers use the same filters as the queues, so staff do not see their own cases counted.
+- No name, address, or message text is returned, so a look is not audited.
+- Computed when asked. Nothing is cached or stored, which will need an index or a daily summary if the tables grow large.
+- The chart is drawn in the app. No chart library was added.
+
 ## ADR-004 Pets, media, and intents
 
 Initial species values are domestic and configurable in `packages/types`: dog, cat, bird, rabbit, fish, small mammal, and reptile. They are not a claim that every species is legally appropriate in every Indian state.

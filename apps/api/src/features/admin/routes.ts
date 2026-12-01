@@ -1,5 +1,6 @@
 import {
   mediaDecisionSchema,
+  overviewQuerySchema,
   pageQuerySchema,
   REPORT_TRANSITIONS,
   reportQuerySchema,
@@ -15,6 +16,7 @@ import { audit } from '../audit/audit';
 import { requireAuth } from '../auth/session';
 import { sendStoredImage } from '../media/storage';
 import { cancelMeetupsOf } from '../meetups/close';
+import { overview } from './overview';
 
 /** Roles are read from the database on every request. Nothing the client sends can add one. */
 const requireRole = (...roles: StaffRole[]) => async (req: Request, _res: Response, next: NextFunction) => {
@@ -36,6 +38,9 @@ const mediaFor = (staffId: string): Prisma.MediaWhereInput => ({
   ownerId: { not: staffId },
   OR: [{ petId: null }, { pet: { deletedAt: null } }],
 });
+
+/** Accounts that asked to be deleted and still exist. */
+const awaitingDeletion: Prisma.UserWhereInput = { deletionRequestedAt: { not: null }, status: { not: 'DELETED' } };
 
 const conflict = () => new HttpError(409, 'STATUS_CONFLICT', 'This change is not possible from the current status. Reload and try again.');
 
@@ -173,7 +178,7 @@ export function createAdminRouter() {
   router.get('/admin/deletion-requests', ...admin, async (req, res) => {
     const { cursor } = parse(pageQuerySchema, req.query);
     const rows = await prisma.user.findMany({
-      where: { deletionRequestedAt: { not: null }, status: { not: 'DELETED' } },
+      where: awaitingDeletion,
       orderBy: [{ deletionRequestedAt: 'asc' }, { id: 'asc' }],
       ...pageArgs(cursor),
       select: { id: true, email: true, status: true, deletionRequestedAt: true },
@@ -183,6 +188,19 @@ export function createAdminRouter() {
     // Email addresses are personal data, so each look is recorded. The entry is about the list, not one account.
     await audit(prisma, { actorId, action: 'deletion_requests.view', targetType: 'deletion_requests', targetId: actorId, metadata: { shown: data.length } });
     res.json({ data: data.map(({ deletionRequestedAt, ...user }) => ({ ...user, requestedAt: deletionRequestedAt })), meta });
+  });
+
+  // Counts only, so a look is not audited.
+  router.get('/admin/overview', ...admin, async (req, res) => {
+    const { period } = parse(overviewQuerySchema, req.query);
+    const staffId = req.user!.id;
+    res.json({
+      data: await overview(period, {
+        reports: { ...reportsFor(staffId), status: { not: 'CLOSED' } },
+        photos: { ...mediaFor(staffId), moderationStatus: 'PENDING' },
+        deletionRequests: awaitingDeletion,
+      }),
+    });
   });
 
   router.get('/admin/audit-logs', ...admin, async (req, res) => {

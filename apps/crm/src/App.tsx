@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout, SignOut } from './Layout';
 import { Audit } from './pages/Audit';
+import { Dashboard } from './pages/Dashboard';
 import { DeletionRequests } from './pages/DeletionRequests';
 import { Login } from './pages/Login';
 import { Media } from './pages/Media';
@@ -43,7 +44,9 @@ export function App() {
         </p>
       )}
       <Routes>
-        <Route path="/" element={<Navigate to="/reports" replace />} />
+        {/* An administrator starts on the dashboard, a moderator on the queue. */}
+        <Route path="/" element={moderator(<Navigate to={me && isAdmin(me) ? '/dashboard' : '/reports'} replace />)} />
+        <Route path="/dashboard" element={<RequireStaff allow={isAdmin}><Dashboard /></RequireStaff>} />
         <Route path="/login" element={<Login />} />
         <Route path="/reports" element={moderator(<Reports />)} />
         <Route path="/reports/:reportId" element={moderator(<ReportDetail />)} />

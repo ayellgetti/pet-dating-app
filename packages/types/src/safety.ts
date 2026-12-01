@@ -64,3 +64,18 @@ export const suspensionSchema = z.strictObject({
 export const mediaDecisionSchema = z
   .strictObject({ decision: z.enum(['APPROVED', 'REJECTED']), reason: clearableText(500) })
   .refine((v) => v.decision === 'APPROVED' || !!v.reason, { message: 'Say why it was rejected.', path: ['reason'] });
+
+export const OVERVIEW_PERIODS = ['daily', 'weekly', 'monthly'] as const;
+export type OverviewPeriod = (typeof OVERVIEW_PERIODS)[number];
+export const overviewQuerySchema = z.strictObject({ period: z.enum(OVERVIEW_PERIODS).default('daily') });
+
+export type OverviewCount = { total: number; last7: number; previous7: number };
+/** The administrator's dashboard: counts only, nothing that identifies anyone. */
+export type AdminOverview = {
+  totals: Record<'owners' | 'pets' | 'matches' | 'messages', OverviewCount>;
+  /** Oldest first, one point for each day, week (from Monday) or month, in UTC. */
+  series: { start: string; owners: number; matches: number }[];
+  species: { species: string; count: number }[];
+  cities: { city: string; count: number }[];
+  waiting: { reports: number; photos: number; deletionRequests: number };
+};

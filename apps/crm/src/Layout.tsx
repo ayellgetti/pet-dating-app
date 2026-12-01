@@ -18,26 +18,104 @@ export function SignOut() {
   );
 }
 
-type Group = [name: string, links: [to: string, label: string][]];
+/** Line icons on a 24px grid, as in the owner app. Decorative: a name always goes with them. */
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+const ICONS = {
+  dashboard: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  reports: 'M5 21V4h13l-2.5 4.5L18 13H5',
+  photos: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
+  deletion: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.500 2 6.500 5.500M16 9h6',
+  audit: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  panel: 'M4 4h16v16H4zM9.5 4v16',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+};
+
+type Item = [to: string, label: string, icon: keyof typeof ICONS];
 
 /** What to show. The API checks the role again on every request. */
-const menuFor = (me: Staff): Group[] => [
-  ['Moderation', [['/reports', 'Reports'], ['/media', 'Photos']]],
-  ...(isAdmin(me) ? ([['Administration', [['/deletion-requests', 'Deletion requests'], ['/audit', 'Audit log']]]] satisfies Group[]) : []),
-];
+const menuFor = (me: Staff): [name: string, items: Item[]][] => {
+  const manage: Item[] = [
+    ['/reports', 'Reports', 'reports'],
+    ['/media', 'Photos', 'photos'],
+  ];
+  if (!isAdmin(me)) return [['Manage', manage]];
+  return [
+    ['Manage', [['/dashboard', 'Dashboard', 'dashboard'], ...manage]],
+    [
+      'Administration',
+      [
+        ['/deletion-requests', 'Deletion requests', 'deletion'],
+        ['/audit', 'Audit log', 'audit'],
+      ],
+    ],
+  ];
+};
 
-const brand = (
-  <Link to="/" className="flex min-h-11 items-center text-lg font-bold text-primary">
-    PET Moderation
+const PAGES: Record<string, string> = {
+  dashboard: 'Dashboard',
+  reports: 'Reports',
+  media: 'Photos',
+  'deletion-requests': 'Deletion requests',
+  audit: 'Audit log',
+};
+
+function Breadcrumbs() {
+  const [section = '', id] = useLocation().pathname.split('/').filter(Boolean);
+  const page = PAGES[section] ?? 'Page not found';
+  const trail: [label: string, to?: string][] = [['Home', '/'], ...(id ? ([[page, `/${section}`], ['Case']] as [string, string?][]) : ([[page]] as [string][]))];
+  return (
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 sm:block">
+      <ol className="flex items-center gap-2 text-sm">
+        {trail.map(([label, to], index) => (
+          <li key={label} className="flex items-center gap-2">
+            {index > 0 && (
+              <span aria-hidden="true" className="text-muted">
+                ›
+              </span>
+            )}
+            {to ? (
+              <Link to={to} className="flex min-h-11 items-center text-muted hover:underline">
+                {label}
+              </Link>
+            ) : (
+              <span aria-current="page" className="font-semibold">
+                {label}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+const Brand = ({ narrow = false }: { narrow?: boolean }) => (
+  <Link to="/" className="flex min-h-11 items-center gap-2 whitespace-nowrap font-bold text-primary">
+    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-surface">
+      <Icon d="M12 20S4 15.500 4 9.500a4 4 0 0 1 8-1.500 4 4 0 0 1 8 1.500c0 6-8 10.500-8 10.500z" />
+    </span>
+    <span className={narrow ? 'sr-only' : ''}>PET Moderation</span>
   </Link>
 );
 
-function Sidebar({ me }: { me: Staff }) {
+const NARROW = 'pet-crm-narrow-menu';
+
+/**
+ * Staff get the admin layout: a menu down the side (behind a button on a phone), and a bar with where they are and who they are.
+ * Everyone else gets a plain header. The page stays in the same place in both, so learning who someone is does not reload it.
+ */
+export function Layout({ me, children }: { me: Staff | null | undefined; children: ReactNode }) {
+  const staff = me && isModerator(me) ? me : null;
   const { key } = useLocation();
   // Remembers which page the phone menu was opened on, so any navigation closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === key;
   const button = useRef<HTMLButtonElement>(null);
+  const [narrow, setNarrow] = useState(() => localStorage.getItem(NARROW) === 'yes');
 
   useEffect(() => {
     if (!open) return;
@@ -50,65 +128,90 @@ function Sidebar({ me }: { me: Staff }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  return (
-    <header className="border-b border-line bg-surface md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
-      <div className="flex items-center justify-between px-4 py-3">
-        {brand}
-        <button
-          ref={button}
-          type="button"
-          aria-expanded={open}
-          aria-controls="admin-menu"
-          onClick={() => setOpenOn(open ? null : key)}
-          className="flex min-h-11 items-center rounded-full border border-border px-5 font-semibold aria-expanded:bg-primary-soft md:hidden"
-        >
-          Menu
-        </button>
-      </div>
-      <div id="admin-menu" className={`${open ? 'flex' : 'hidden'} flex-col gap-4 px-3 pb-4 md:flex md:min-h-0 md:flex-1 md:overflow-y-auto`}>
-        <nav aria-label="Main" className="flex flex-col gap-4">
-          {menuFor(me).map(([name, links]) => (
-            <div key={name}>
-              <p id={`menu-${name}`} className="px-3 pb-1 text-sm font-semibold text-muted">
-                {name}
-              </p>
-              <ul aria-labelledby={`menu-${name}`} className="flex flex-col gap-1">
-                {links.map(([to, label]) => (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      className={({ isActive }) =>
-                        `flex min-h-11 items-center rounded-full px-3 hover:bg-primary-soft ${isActive ? 'bg-primary-soft font-semibold text-primary-strong' : ''}`
-                      }
-                    >
-                      {label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-        <div role="group" aria-label="Signed in" className="flex flex-col gap-2 border-t border-line px-1 pt-4 md:mt-auto">
-          <p className="break-all text-sm">
-            {me.email}
-            <span className="block text-muted">{isAdmin(me) ? 'Administrator' : 'Moderator'}</span>
-          </p>
-          <SignOut />
-        </div>
-      </div>
-    </header>
-  );
-}
+  const name = staff?.displayName || staff?.email || '';
+  // Only a wide screen can be narrow: the phone menu always shows the names.
+  const hidden = narrow ? 'md:sr-only' : '';
 
-/** Staff get the admin layout: the menu down the side, or behind a button on a phone. Everyone else gets a plain header. */
-export function Layout({ me, children }: { me: Staff | null | undefined; children: ReactNode }) {
-  const staff = me && isModerator(me) ? me : null;
   return (
-    <div className={`flex min-h-screen flex-col ${staff ? 'md:flex-row' : ''}`}>
-      {staff ? <Sidebar me={staff} /> : <header className="border-b border-line bg-surface px-4 py-3">{brand}</header>}
+    <div className={`flex min-h-screen flex-col ${staff ? 'md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_1fr]' : ''}`}>
+      {staff ? (
+        <header className="flex min-h-16 items-center gap-3 border-b border-line bg-surface px-4 md:col-start-2 md:row-start-1 md:px-6">
+          <button
+            ref={button}
+            type="button"
+            aria-label="Menu"
+            aria-expanded={open}
+            aria-controls="admin-menu"
+            onClick={() => setOpenOn(open ? null : key)}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border aria-expanded:bg-primary-soft md:hidden"
+          >
+            <Icon d={ICONS.menu} />
+          </button>
+          <Breadcrumbs />
+          <div role="group" aria-label="Signed in" className="ml-auto flex min-w-0 items-center gap-3 py-2">
+            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-bold text-primary-strong">
+              {name.charAt(0).toUpperCase()}
+            </span>
+            <p className="min-w-0 text-sm leading-tight">
+              <span className="block truncate font-semibold">{name}</span>
+              <span className="block text-muted">{isAdmin(staff) ? 'Administrator' : 'Moderator'}</span>
+            </p>
+            <SignOut />
+          </div>
+        </header>
+      ) : (
+        <header className="border-b border-line bg-surface px-4 py-3">
+          <Brand />
+        </header>
+      )}
+      {staff && (
+        <aside
+          id="admin-menu"
+          className={`${open ? 'flex' : 'hidden'} flex-col border-b border-line bg-surface md:sticky md:top-0 md:col-start-1 md:row-span-2 md:row-start-1 md:flex md:h-screen md:overflow-y-auto md:border-b-0 md:border-r ${narrow ? 'md:w-20' : 'md:w-64'}`}
+        >
+          <div className={`hidden min-h-16 items-center gap-2 border-b border-line px-4 md:flex ${narrow ? 'md:flex-col md:justify-center md:py-2' : 'justify-between'}`}>
+            <Brand narrow={narrow} />
+            <button
+              type="button"
+              aria-label={narrow ? 'Widen the menu' : 'Narrow the menu'}
+              onClick={() => {
+                localStorage.setItem(NARROW, narrow ? 'no' : 'yes');
+                setNarrow(!narrow);
+              }}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-primary-soft"
+            >
+              <Icon d={ICONS.panel} />
+            </button>
+          </div>
+          <nav aria-label="Main" className="flex flex-col divide-y divide-line px-3">
+            {menuFor(staff).map(([group, items]) => (
+              <div key={group} className="py-3">
+                <p id={`menu-${group}`} className={`px-3 pb-1 text-xs font-semibold text-muted ${hidden}`}>
+                  {group}
+                </p>
+                <ul aria-labelledby={`menu-${group}`} className="flex flex-col gap-1">
+                  {items.map(([to, label, icon]) => (
+                    <li key={to}>
+                      <NavLink
+                        to={to}
+                        title={label}
+                        className={({ isActive }) =>
+                          `flex min-h-11 items-center gap-3 rounded-xl px-3 hover:bg-primary-soft ${narrow ? 'md:justify-center' : ''} ${isActive ? 'bg-primary-soft font-semibold text-primary-strong' : ''}`
+                        }
+                      >
+                        <Icon d={ICONS[icon]} />
+                        <span className={hidden}>{label}</span>
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </aside>
+      )}
       {/* `min-w-0` lets a wide table scroll inside this column instead of stretching the page. */}
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className={`min-w-0 flex-1 ${staff ? 'md:col-start-2' : ''}`}>{children}</div>
     </div>
   );
 }
