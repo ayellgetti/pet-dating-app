@@ -1,5 +1,5 @@
 import { api, ApiError, Loaded, orNull, useForm, words } from '@pet/client';
-import { REPORT_STATUSES, REPORT_TRANSITIONS, reportStatusSchema, type ReportStatus } from '@pet/types';
+import { REPORT_STATUSES, REPORT_TRANSITIONS, reportStatusSchema, suspensionSchema, type ReportStatus } from '@pet/types';
 import { Alert, Button, Card, Page, SelectField, TextAreaField, TextField } from '@pet/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -19,7 +19,16 @@ type Report = Summary & {
   details: string | null;
   targetOwner: { id: string; status: string; displayName?: string; bio?: string | null } | null;
   targetPet: { id: string; name: string; species: string; bio: string | null; deletedAt: string | null } | null;
-  actions: { id: string; actorId: string; fromStatus: string; toStatus: string; reason: string; evidenceRef: string | null; createdAt: string }[];
+  actions: {
+    id: string;
+    actorId: string;
+    fromStatus: string;
+    toStatus: string;
+    accountAction: 'SUSPENDED' | 'RESTORED' | null;
+    reason: string;
+    evidenceRef: string | null;
+    createdAt: string;
+  }[];
 };
 
 const about = (r: Summary) => (r.targetPetId ? 'A pet' : r.targetOwnerId ? 'An owner' : 'The platform');
@@ -101,6 +110,52 @@ function StatusForm({ report, reload }: { report: Report; reload: () => unknown 
   );
 }
 
+/** Suspends or restores the reported owner. The API decides who may; a refusal is shown as it comes. */
+function AccountForm({ report, reload }: { report: Report; reload: () => unknown }) {
+  const owner = report.targetOwner!;
+  const suspended = owner.status === 'SUSPENDED';
+  const name = owner.displayName ?? 'this owner';
+  const form = useForm({
+    schema: suspensionSchema,
+    read: (data) => ({ suspended: !suspended, reason: data.get('reason'), evidenceRef: orNull(data, 'evidenceRef') }),
+    messages: { reason: 'Give a reason for this.', evidenceRef: 'Keep this under 200 characters.' },
+    // Runs once the form is otherwise valid, so nobody confirms something that cannot be sent.
+    check: (): Record<string, string> => {
+      const question = suspended
+        ? `Restore ${name}? They will be able to sign in again.`
+        : `Suspend ${name}? They are signed out, cannot sign in, and their upcoming meetups are cancelled.`;
+      return window.confirm(question) ? {} : { confirm: 'Not confirmed.' };
+    },
+    send: (input) => api(`/admin/reports/${report.id}/suspension`, input),
+    onSuccess: reload,
+  });
+  if (owner.status === 'DELETED') return <p>This account has been deleted.</p>;
+  if (!suspended && (report.status === 'NO_VIOLATION' || report.status === 'CLOSED')) {
+    return <p>An account cannot be suspended from a case that is closed or found no violation.</p>;
+  }
+  const stale = form.failure instanceof ApiError && form.failure.status === 409;
+  return (
+    <form className="flex flex-col gap-3" onSubmit={form.onSubmit} noValidate>
+      <p>
+        {suspended
+          ? 'Restoring does not bring back cancelled meetups.'
+          : 'Suspension lasts until someone restores the account. The owner is not told by email.'}
+      </p>
+      <TextAreaField label={suspended ? 'Reason for restoring' : 'Reason for suspending'} name="reason" error={form.errors.reason} />
+      <TextField label="Account evidence reference (optional)" name="evidenceRef" error={form.errors.evidenceRef} />
+      {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
+      {stale && (
+        <Button type="button" variant="secondary" onClick={reload}>
+          Reload case
+        </Button>
+      )}
+      <Button type="submit" variant={suspended ? 'primary' : 'destructive'} loading={form.pending}>
+        {suspended ? 'Restore account' : 'Suspend account'}
+      </Button>
+    </form>
+  );
+}
+
 export function ReportDetail() {
   const id = useParams().reportId!;
   const query = useQuery({
@@ -146,7 +201,7 @@ export function ReportDetail() {
               {report.actions.map((a) => (
                 <li key={a.id}>
                   <strong>
-                    {words(a.fromStatus)} to {words(a.toStatus)}
+                    {a.accountAction ? `Account ${words(a.accountAction).toLowerCase()}` : `${words(a.fromStatus)} to ${words(a.toStatus)}`}
                   </strong>{' '}
                   by {shortId(a.actorId)}, {when(a.createdAt)}
                   <span className="block whitespace-pre-line">{a.reason}</span>
@@ -155,6 +210,15 @@ export function ReportDetail() {
               ))}
             </ol>
           </Card>
+          {report.targetOwner && (
+            <Card title="Account">
+              <p role="status">
+                {report.targetOwner.displayName ?? 'This owner'}: account {words(report.targetOwner.status).toLowerCase()}.
+              </p>
+              {/* Keyed by status, so the form starts clean after each change. */}
+              <AccountForm key={report.targetOwner.status} report={report} reload={() => query.refetch()} />
+            </Card>
+          )}
           <Card title="Next step">
             {/* Keyed by status, so the form starts clean after each change. */}
             <StatusForm key={report.status} report={report} reload={() => query.refetch()} />

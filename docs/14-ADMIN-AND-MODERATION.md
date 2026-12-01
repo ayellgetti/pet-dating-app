@@ -48,6 +48,8 @@ Every status change should record actor, timestamp, reason and evidence referenc
 
 Use proportionate actions and an appeal route where appropriate.
 
+Built so far: photo rejection, and suspending and restoring an account from a case (doc 20, ADR-021). A suspension has no end date. The other actions and the appeal route are not built.
+
 ## 6. Breeding review
 
 Review is not a veterinary certification. Staff should verify only the defined evidence and declarations. Complex health, genetic or species-specific questions must be referred to qualified professionals. Keep evidence access restricted and define deletion timelines.

@@ -117,6 +117,7 @@ Keep email, phone and verification evidence in appropriately protected records, 
 - `id`, `reporter_owner_id`, `target_owner_id` or target content reference
 - `reason`, `details`, `status`, `created_at`
 - Restricted evidence and moderator action references.
+- Built (ADR-021): `report_actions.account_action` marks an entry that suspended or restored the reported owner.
 
 ### `notifications`
 - `id`, `owner_id`, `type`, `payload_minimized`

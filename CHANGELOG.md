@@ -33,6 +33,8 @@ All notable project changes should be recorded here.
 - 2026-12-01: Phase 3.1. Meetup API: public-place proposals agreed by both owners, rescheduling, cancellation (automatic when a match is lost), and private feedback.
 - 2026-12-01: Database migration `phase3_meetups` (`meetups`, `meetup_events`, `meetup_feedback`).
 - 2026-12-01: Phase 3.2. Meetup screens in the owner app: propose, accept or decline, change, cancel, private feedback, and reporting a safety concern. Meetup plans now include the other owner's id. The owner app and marketing site no longer say meetups are unavailable.
+- 2026-12-01: Moderators can suspend and restore a reported owner from the case, with a reason, case history and audit entry. Suspension signs the owner out and cancels their upcoming meetups. Only administrators can act on staff accounts.
+- 2026-12-01: Database migration `moderator_suspension` (`report_actions.account_action`).
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

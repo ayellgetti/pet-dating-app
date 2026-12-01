@@ -47,6 +47,13 @@ export const reportStatusSchema = z.strictObject({
   evidenceRef: clearableText(200),
 });
 
+/** Suspend or restore the owner a report is about. */
+export const suspensionSchema = z.strictObject({
+  suspended: z.boolean(),
+  reason: requiredText(1000),
+  evidenceRef: clearableText(200),
+});
+
 export const mediaDecisionSchema = z
   .strictObject({ decision: z.enum(['APPROVED', 'REJECTED']), reason: clearableText(500) })
   .refine((v) => v.decision === 'APPROVED' || !!v.reason, { message: 'Say why it was rejected.', path: ['reason'] });
