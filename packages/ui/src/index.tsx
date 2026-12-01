@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -34,7 +35,8 @@ export function Button({
   );
 }
 
-type FieldProps = { label: string; hint?: string; error?: string };
+/** `hideLabel` keeps the label for screen readers and shows it inside the empty control instead. */
+type FieldProps = { label: string; hint?: string; error?: string; hideLabel?: boolean };
 
 /** A labelled control. The hint and error are announced with it. */
 function Field({
@@ -42,13 +44,14 @@ function Field({
   hint,
   error,
   shape = 'rounded-full px-5',
+  hideLabel,
   control,
 }: FieldProps & { shape?: string; control: (shared: ControlProps) => ReactNode }) {
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="px-1 text-sm font-semibold">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'px-1 text-sm font-semibold'}>
         {label}
       </label>
       {control({
@@ -72,8 +75,59 @@ function Field({
 }
 type ControlProps = { id: string; 'aria-invalid': boolean; 'aria-describedby': string | undefined; className: string };
 
-export function TextField({ label, hint, error, ...props }: InputHTMLAttributes<HTMLInputElement> & FieldProps) {
-  return <Field label={label} hint={hint} error={error} control={(shared) => <input {...props} {...shared} />} />;
+export function TextField({ label, hint, error, hideLabel, ...props }: InputHTMLAttributes<HTMLInputElement> & FieldProps) {
+  return (
+    <Field
+      label={label}
+      hint={hint}
+      error={error}
+      hideLabel={hideLabel}
+      control={(shared) => <input placeholder={hideLabel ? label : undefined} {...props} {...shared} />}
+    />
+  );
+}
+
+/** A password box with a button to look at what was typed. `reveals` names it when a form has two. */
+export function PasswordField({
+  label,
+  hint,
+  error,
+  hideLabel,
+  reveals = 'password',
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & FieldProps & { reveals?: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Field
+      label={label}
+      hint={hint}
+      error={error}
+      hideLabel={hideLabel}
+      control={(shared) => (
+        <div className="relative flex">
+          <input
+            placeholder={hideLabel ? label : undefined}
+            {...props}
+            {...shared}
+            type={shown ? 'text' : 'password'}
+            className={`${shared.className} w-full pr-14`}
+          />
+          <button
+            type="button"
+            aria-label={`${shown ? 'Hide' : 'Show'} ${reveals}`}
+            onClick={() => setShown(!shown)}
+            className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" />
+              <circle cx="12" cy="12" r="2.5" />
+              {shown && <path d="M4 20 20 4" />}
+            </svg>
+          </button>
+        </div>
+      )}
+    />
+  );
 }
 
 export function TextAreaField({ label, hint, error, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & FieldProps) {

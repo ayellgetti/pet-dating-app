@@ -8,6 +8,7 @@ const notice = (id: string, type: string, changes: Record<string, unknown> = {})
   type,
   matchId: MATCH,
   petName: 'Bruno',
+  petPhotoId: null,
   readAt: null,
   createdAt: '2026-12-01T09:00:00Z',
   ...changes,
@@ -34,12 +35,22 @@ describe('notifications', () => {
   it('counts the unread ones in the header and reads nothing just by listing them', async () => {
     const { sent, user } = open('/', routes());
     await user.click(await screen.findByRole('link', { name: /Notifications\s*\(3 new\)/ }));
-    const proposed = await screen.findByRole('link', { name: /A meetup was proposed about Bruno/ });
+    const proposed = await screen.findByRole('link', { name: /Bruno Meetup proposed/ });
     expect(proposed.getAttribute('href')).toBe('/meetups');
-    expect(screen.getByRole('link', { name: /New message about Bruno/ }).getAttribute('href')).toBe(`/matches/${MATCH}`);
-    expect(screen.getByRole('link', { name: /A meetup was cancelled\. Do not go\./ }).getAttribute('href')).toBe('/meetups');
-    expect(screen.getByRole('link', { name: /You have a new match with Bruno/ }).textContent).not.toMatch(/^New/);
+    expect(screen.getByRole('link', { name: /Bruno New message/ }).getAttribute('href')).toBe(`/matches/${MATCH}`);
+    expect(screen.getByRole('link', { name: /Meetup cancelled\. Do not go\./ }).getAttribute('href')).toBe('/meetups');
+    // Unread is said in words for screen readers, not only shown by weight and a dot.
+    expect(proposed.textContent).toContain('Unread');
+    expect(screen.getByRole('link', { name: /Bruno New match/ }).textContent).not.toContain('Unread');
     expect(sent).toEqual([]);
+  });
+
+  it('show the other pet’s picture and how long ago', async () => {
+    const recent = notice('n9', 'MESSAGE_RECEIVED', { petPhotoId: 'photo-1', createdAt: new Date(Date.now() - 3 * 3_600_000 - 1000).toISOString() });
+    open('/notifications', { ...signedIn(), '/api/notifications': ok([recent], { nextCursor: null }) });
+    const row = await screen.findByRole('link', { name: /Bruno New message/ });
+    expect(row.querySelector('img')!.getAttribute('src')).toBe('/api/media/photo-1');
+    expect(row.textContent).toContain('3 h');
   });
 
   it('are read for meetups by opening meetups', async () => {

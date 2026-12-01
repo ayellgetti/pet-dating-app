@@ -50,15 +50,84 @@ describe('discover', () => {
     expect(sent).toEqual([]);
   });
 
-  test('a card states the intent, a distance range, and hides what was not shared', async () => {
+  /** Opens one tile's details and returns the sheet. */
+  const details = async (user: ReturnType<typeof open>['user'], name = 'Laddoo') => {
+    await user.click(await screen.findByRole('button', { name: `View ${name}` }));
+    return within(screen.getByRole('dialog', { name }));
+  };
+
+  test('a tile states the intent and a distance range, with like and pass in view', async () => {
     const { sent } = open('/discover', { ...ready, 'POST /api/discovery/search': page([card()]) });
-    const found = within(await screen.findByRole('article', { name: 'Laddoo' }));
-    expect(found.getByText('Social')).toBeTruthy();
-    expect(found.getByText('5 to 15 km away')).toBeTruthy();
-    expect(found.getByText(/name not shown/)).toBeTruthy();
-    expect(found.getByRole('link', { name: 'Report Laddoo' }).getAttribute('href')).toBe(`/report?pet=${theirPet}`);
-    for (const name of ['Like Laddoo', 'Pass Laddoo', 'Save Laddoo']) expect(found.getByRole('button', { name })).toBeTruthy();
+    const tile = within(await screen.findByRole('article', { name: 'Laddoo' }));
+    expect(tile.getByText('Social')).toBeTruthy();
+    expect(tile.getByText('5 to 15 km away')).toBeTruthy();
+    for (const name of ['Like Laddoo', 'Pass Laddoo']) expect(tile.getByRole('button', { name })).toBeTruthy();
     expect(sent[0]?.body).toEqual({ petId: myPet, radiusKm: 50, ageBands: [], sizeClasses: [], activityLevels: [], temperament: [] });
+  });
+
+  test('a small filter icon sits in the app header beside the bell', async () => {
+    open('/discover', { ...ready, 'POST /api/discovery/search': page([card()]) });
+    const filters = await screen.findByRole('button', { name: 'Filters' });
+    expect(filters.closest('header')).toBeTruthy();
+    expect(filters.closest('header')!.querySelector('a[href="/notifications"]')).toBeTruthy();
+  });
+
+  test('tiles sit two to a row', async () => {
+    open('/discover', { ...ready, 'POST /api/discovery/search': page([card(), card('Mishti', matchId)]) });
+    const list = (await screen.findByRole('article', { name: 'Mishti' })).closest('ul')!;
+    expect(list.className).toContain('grid-cols-2');
+    expect(within(list).getAllByRole('article')).toHaveLength(2);
+  });
+
+  test('details show the rest, hide what was not shared, and keep save, report and block', async () => {
+    const photos = ['p1', 'p2', 'p3'];
+    const { user } = open('/discover', { ...ready, 'POST /api/discovery/search': page([{ ...card(), photoIds: photos }]) });
+    const sheet = await details(user);
+    expect(sheet.getByText('Likes parks.')).toBeTruthy();
+    expect(sheet.getByText(/name not shown/)).toBeTruthy();
+    expect(sheet.getByRole('link', { name: 'Report Laddoo' }).getAttribute('href')).toBe(`/report?pet=${theirPet}`);
+    for (const name of ['Like Laddoo', 'Pass Laddoo', 'Save Laddoo', 'Block owner']) expect(sheet.getByRole('button', { name })).toBeTruthy();
+    expect(sheet.getAllByRole('img').map((i) => i.getAttribute('src'))).toEqual(photos.map((id) => `/api/media/${id}`));
+    await user.click(sheet.getByRole('button', { name: 'Back to results' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('a pet’s profile has its sections, with like and pass beside the name', async () => {
+    const { user } = open('/discover', {
+      ...ready,
+      'POST /api/discovery/search': page([{ ...card(), photoIds: ['p1', 'p2'], place: { city: 'Pune', locality: 'Baner' } }]),
+    });
+    const sheet = await details(user);
+    expect(sheet.getByRole('heading', { level: 2, name: 'Laddoo, Adult' })).toBeTruthy();
+    expect(sheet.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Location', 'About', 'Temperament', 'Gallery']);
+    expect(sheet.getByText('5 to 15 km away · Baner, Pune')).toBeTruthy();
+    expect(within(sheet.getByRole('list', { name: 'Temperament' })).getByText('Calm')).toBeTruthy();
+    const heading = sheet.getByRole('heading', { level: 2 }).closest('div')!.parentElement!;
+    for (const name of ['Like Laddoo', 'Pass Laddoo']) expect(within(heading).getByRole('button', { name })).toBeTruthy();
+  });
+
+  test('a decision made in the details closes them and removes the tile', async () => {
+    const { sent, user } = open('/discover', {
+      ...ready,
+      'POST /api/discovery/search': page([card()]),
+      [`POST /api/pets/${myPet}/save`]: ok({ action: 'SAVE', matchId: null }),
+    });
+    await user.click((await details(user)).getByRole('button', { name: 'Save Laddoo' }));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Laddoo' })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sent.at(-1)?.body).toEqual({ targetPetId: theirPet });
+  });
+
+  test('a refusal is explained inside the details, which stay open', async () => {
+    const message = 'You have reached the daily limit of likes. Try again tomorrow.';
+    const { user } = open('/discover', {
+      ...ready,
+      'POST /api/discovery/search': page([card()]),
+      [`POST /api/pets/${myPet}/like`]: fail(429, 'LIKE_LIMIT', message),
+    });
+    const sheet = await details(user);
+    await user.click(sheet.getByRole('button', { name: 'Like Laddoo' }));
+    expect(await sheet.findByText(message)).toBeTruthy();
   });
 
   test('filters are sent, and further pages ask with the cursor', async () => {
@@ -108,9 +177,10 @@ describe('discover', () => {
     await user.click(await screen.findByRole('button', { name: 'Pass Laddoo' }));
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Laddoo' })).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Like Mishti' }));
-    expect(await screen.findByRole('heading', { name: 'It is a match with Mishti!' })).toBeTruthy();
-    expect(screen.getByText(/You and Meera liked each other/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Send a message' }).getAttribute('href')).toBe(`/matches/${matchId}`);
+    expect(await screen.findByRole('heading', { name: 'Congrats, it’s a match!' })).toBeTruthy();
+    expect(screen.getByText('Start a conversation with Meera about Mishti.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to discover' }).getAttribute('href')).toBe(`/discover?pet=${myPet}`);
+    expect(screen.getByRole('link', { name: 'Send message' }).getAttribute('href')).toBe(`/matches/${matchId}`);
     expect(screen.getByRole('link', { name: 'Keep looking' }).getAttribute('href')).toBe(`/discover?pet=${myPet}`);
     expect(sent.slice(1).map((s) => [s.path.split('/').pop(), s.body])).toEqual([
       ['pass', { targetPetId: theirPet }],
@@ -137,18 +207,22 @@ describe('discover', () => {
       'POST /api/discovery/search': page([card(), card('Sibling', matchId), card('Other', myPet, 'someone-else')]),
       [`POST /api/owners/${ownerId}/block`]: { status: 204 },
     });
-    const block = async () => user.click(within(await screen.findByRole('article', { name: 'Laddoo' })).getByRole('button', { name: 'Block owner' }));
+    const sheet = await details(user);
+    const block = () => user.click(sheet.getByRole('button', { name: 'Block owner' }));
     await block();
     expect(sent).toHaveLength(1);
     confirm.mockReturnValue(true);
     await block();
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Sibling' })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('article', { name: 'Other' })).toBeTruthy();
   });
 
-  test('saved pets can be liked or passed', async () => {
-    open(`/saved?pet=${myPet}`, { ...ready, [`/api/pets/${myPet}/saved`]: page([card()]) });
+  test('saved pets can be liked or passed, and not saved again', async () => {
+    const { user } = open(`/saved?pet=${myPet}`, { ...ready, [`/api/pets/${myPet}/saved`]: page([card()]) });
     expect(await screen.findByRole('button', { name: 'Like Laddoo' })).toBeTruthy();
+    const sheet = await details(user);
+    expect(sheet.getByRole('button', { name: 'Pass Laddoo' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save Laddoo' })).toBeNull();
   });
 
@@ -162,7 +236,12 @@ describe('discover', () => {
 });
 
 describe('matches and chat', () => {
-  const match = { matchId, createdAt: '2026-12-01T00:00:00Z', pet: { ...card(), owner: { id: ownerId, displayName: 'Meera' } } };
+  const match = {
+    matchId,
+    createdAt: '2026-12-01T00:00:00Z',
+    lastMessage: null as null | { body: string; createdAt: string; mine: boolean },
+    pet: { ...card(), owner: { id: ownerId, displayName: 'Meera' } },
+  };
   const message = (id: string, body: string, isMine: boolean) => ({ id, body, mine: isMine, createdAt: '2026-12-01T00:00:00Z' });
   const unread = { id: 'n1', type: 'MATCH_CREATED', matchId, readAt: null };
   const chat = {
@@ -179,6 +258,36 @@ describe('matches and chat', () => {
     await waitFor(() => expect(link.textContent).toContain('New match'));
   });
 
+  test('each row shows the latest message and how long ago it was', async () => {
+    const lastMessage = { body: 'See you at the park', createdAt: new Date(Date.now() - 5 * 60_000 - 1000).toISOString(), mine: true };
+    open('/matches', { ...signedIn(), '/api/matches': page([{ ...match, lastMessage }, { ...match, matchId: 'quiet', pet: { ...match.pet, name: 'Mishti' } }]), '/api/notifications': page([]) });
+    const row = await screen.findByRole('link', { name: /Laddoo/ });
+    expect(row.textContent).toContain('You: See you at the park');
+    expect(row.textContent).toContain('5 min');
+    expect(row.textContent).toContain('Social');
+    expect(screen.getByRole('link', { name: /Mishti/ }).textContent).toContain('New social match. Say hello.');
+  });
+
+  test('searching narrows the list by pet or owner name', async () => {
+    const other = { ...match, matchId: 'two', pet: { ...match.pet, name: 'Mishti', owner: { id: 'o2', displayName: 'Ravi' } } };
+    const { user } = open('/matches', { ...signedIn(), '/api/matches': page([match, other]), '/api/notifications': page([]) });
+    await screen.findByRole('link', { name: /Laddoo/ });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Search matches' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search by pet or owner name' }), 'ravi');
+    expect(screen.queryByRole('link', { name: /Laddoo/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Mishti/ })).toBeTruthy();
+    await user.type(screen.getByRole('searchbox'), 'zzz');
+    expect(screen.getByText('No match has that name.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Search matches' }));
+    expect(screen.getByRole('link', { name: /Laddoo/ })).toBeTruthy();
+  });
+
+  test('meetups are reached from the menu on the matches screen', async () => {
+    open('/matches', { ...signedIn(), '/api/matches': page([]), '/api/notifications': page([]) });
+    expect((await screen.findByRole('link', { name: 'Your meetups' })).closest('details')).toBeTruthy();
+  });
+
   test('no matches yet', async () => {
     open('/matches', { ...signedIn(), '/api/matches': page([]), '/api/notifications': page([]) });
     expect(await screen.findByText(/No matches yet/)).toBeTruthy();
@@ -188,8 +297,22 @@ describe('matches and chat', () => {
     const { sent } = open(`/matches/${matchId}`, { ...chat, '/api/notifications': page([unread]), 'POST /api/notifications/n1/read': { status: 204 } });
     const log = await screen.findByRole('log');
     await waitFor(() => expect(within(log).getAllByRole('listitem')).toHaveLength(2));
-    expect(within(log).getAllByRole('listitem').map((li) => li.textContent?.replace(/\d.*$/, ''))).toEqual(['You: Walk on Sunday?', 'Them: Sunday works']);
+    expect(within(log).getAllByRole('listitem').map((li) => li.firstElementChild?.textContent)).toEqual(['You: Walk on Sunday?', 'Them: Sunday works']);
     await waitFor(() => expect(sent.map((s) => s.path)).toContain('/api/notifications/n1/read'));
+  });
+
+  test('each message says how long ago it was sent', async () => {
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000 - 1000).toISOString();
+    open(`/matches/${matchId}`, {
+      ...chat,
+      [`/api/matches/${matchId}/messages`]: page([
+        { ...message('2', 'now then', false), createdAt: new Date().toISOString() },
+        { ...message('1', 'earlier', true), createdAt: minutesAgo(2) },
+      ]),
+    });
+    const log = await screen.findByRole('log');
+    await waitFor(() => expect(within(log).getAllByRole('listitem')).toHaveLength(2));
+    expect(within(log).getAllByRole('listitem').map((li) => li.querySelector('time')!.textContent)).toEqual(['2 min ago', 'just now']);
   });
 
   test('sending clears the box; a refusal keeps what was typed', async () => {
@@ -254,7 +377,7 @@ describe('matches and chat', () => {
   test('the match screen says when the match has gone', async () => {
     open(`/matches/${matchId}/matched`, { ...signedIn(), '/api/notifications': page([]), '/api/pets': ok([mine]) });
     expect(await screen.findByText('This match is no longer available.')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Send a message' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Send message' })).toBeNull();
   });
 
   test('a match that has gone says so', async () => {

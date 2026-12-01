@@ -1,6 +1,8 @@
-import { useOnline } from '@pet/client';
+import { Loaded, useOnline } from '@pet/client';
+import { useState } from 'react';
 import { Link, NavLink, Route, Routes, useMatch } from 'react-router-dom';
 import { RequireOwner } from './common';
+import { HeaderSlot } from './header';
 import { Bell, Chat as ChatIcon, Compass, Paw, Person, Shield } from './icons';
 import { Discover, Saved } from './pages/Discover';
 import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/EmailLinks';
@@ -15,7 +17,9 @@ import { Notifications, useUnread } from './pages/Notifications';
 import { PetDetail } from './pages/PetDetail';
 import { NewPet, Pets } from './pages/Pets';
 import { Profile } from './pages/Profile';
+import { ProfileEdit } from './pages/ProfileEdit';
 import { Register } from './pages/Register';
+import { Welcome } from './pages/Welcome';
 import { OwnerProfilePage, Report, Safety } from './pages/Safety';
 import { useMe } from './session';
 
@@ -29,39 +33,56 @@ const NAV = [
   ['/safety', 'Safety', Shield],
 ] as const;
 
+/** The first screen: the owner's home, or the welcome for everyone else. */
+function Start() {
+  return (
+    <Loaded query={useMe()} title="PET Dating App">
+      {(owner) => (owner ? <Home me={owner} /> : <Welcome />)}
+    </Loaded>
+  );
+}
+
 export function App() {
   const online = useOnline();
   const me = useMe().data;
   const signedIn = !!me;
   const active = me?.status === 'ACTIVE';
   const unread = useUnread(active).data?.length;
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
 
   // On a phone the chat gives its bottom edge to the writing bar, so the navigation and footer step aside.
   const inChat = !!useMatch('/matches/:matchId');
+  // The welcome, log-in and sign-up screens carry their own headings, so the app bar steps aside.
+  const atEntry = [useMatch('/'), useMatch('/login'), useMatch('/register')].some(Boolean) && !signedIn;
   const bottom = inChat ? 'hidden sm:flex' : 'flex';
 
   // The padding leaves room on narrow screens for the fixed navigation bar.
   return (
     <div className={`flex min-h-screen flex-col ${signedIn && !inChat ? 'pb-20 sm:pb-0' : ''}`}>
-      <header className="flex items-center justify-between gap-3 bg-surface px-4 py-3 shadow-soft">
-        <Link to="/" className="flex min-h-11 items-center gap-2 text-lg font-bold text-primary">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-surface">
-            <Paw className="h-5 w-5" />
-          </span>
-          PET Dating App
-        </Link>
-        {active && (
-          <NavLink to="/notifications" className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-primary-soft">
-            <Bell />
-            <span className="sr-only">Notifications{unread ? ` (${unread} new)` : ''}</span>
-            {unread ? (
-              <span aria-hidden="true" className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold text-surface">
-                {unread}
-              </span>
-            ) : null}
-          </NavLink>
-        )}
-      </header>
+      {!atEntry && (
+        <header className="flex items-center justify-between gap-3 bg-surface px-4 py-3 shadow-soft">
+          <Link to="/" className="flex min-h-11 items-center gap-2 text-lg font-bold text-primary">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-surface">
+              <Paw className="h-5 w-5" />
+            </span>
+            PET Dating App
+          </Link>
+          <div className="flex items-center">
+            {active && (
+              <NavLink to="/notifications" className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-primary-soft">
+                <Bell />
+                <span className="sr-only">Notifications{unread ? ` (${unread} new)` : ''}</span>
+                {unread ? (
+                  <span aria-hidden="true" className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold text-surface">
+                    {unread}
+                  </span>
+                ) : null}
+              </NavLink>
+            )}
+            <div ref={setHeaderSlot} className="contents" />
+          </div>
+        </header>
+      )}
       {signedIn && (
         <nav
           aria-label="Main"
@@ -95,31 +116,34 @@ export function App() {
         </p>
       )}
       <div className="flex-1">
-        <Routes>
-          <Route path="/" element={<RequireOwner>{(me) => <Home me={me} />}</RequireOwner>} />
-          <Route path="/discover" element={<RequireOwner>{(me) => <Discover me={me} />}</RequireOwner>} />
-          <Route path="/saved" element={<RequireOwner>{(me) => <Saved me={me} />}</RequireOwner>} />
-          <Route path="/matches" element={<RequireOwner>{(me) => <Matches me={me} />}</RequireOwner>} />
-          <Route path="/matches/:matchId" element={<RequireOwner>{(me) => <Chat me={me} />}</RequireOwner>} />
-          <Route path="/matches/:matchId/matched" element={<RequireOwner>{(me) => <Matched me={me} />}</RequireOwner>} />
-          <Route path="/matches/:matchId/meetup" element={<RequireOwner>{(me) => <NewMeetup me={me} />}</RequireOwner>} />
-          <Route path="/notifications" element={<RequireOwner>{(me) => <Notifications me={me} />}</RequireOwner>} />
-          <Route path="/meetups" element={<RequireOwner>{(me) => <Meetups me={me} />}</RequireOwner>} />
-          <Route path="/profile" element={<RequireOwner>{(me) => <Profile me={me} />}</RequireOwner>} />
-          <Route path="/pets" element={<RequireOwner>{(me) => <Pets me={me} />}</RequireOwner>} />
-          <Route path="/pets/new" element={<RequireOwner>{(me) => <NewPet me={me} />}</RequireOwner>} />
-          <Route path="/pets/:petId" element={<RequireOwner>{(me) => <PetDetail me={me} />}</RequireOwner>} />
-          <Route path="/safety" element={<RequireOwner>{(me) => <Safety me={me} />}</RequireOwner>} />
-          <Route path="/report" element={<RequireOwner>{() => <Report />}</RequireOwner>} />
-          <Route path="/owners/:ownerId" element={<RequireOwner>{(me) => <OwnerProfilePage me={me} />}</RequireOwner>} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/verify-email" element={<VerifyEmail />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/legal/:doc" element={<Legal />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <HeaderSlot.Provider value={headerSlot}>
+          <Routes>
+            <Route path="/" element={<Start />} />
+            <Route path="/discover" element={<RequireOwner>{(me) => <Discover me={me} />}</RequireOwner>} />
+            <Route path="/saved" element={<RequireOwner>{(me) => <Saved me={me} />}</RequireOwner>} />
+            <Route path="/matches" element={<RequireOwner>{(me) => <Matches me={me} />}</RequireOwner>} />
+            <Route path="/matches/:matchId" element={<RequireOwner>{(me) => <Chat me={me} />}</RequireOwner>} />
+            <Route path="/matches/:matchId/matched" element={<RequireOwner>{(me) => <Matched me={me} />}</RequireOwner>} />
+            <Route path="/matches/:matchId/meetup" element={<RequireOwner>{(me) => <NewMeetup me={me} />}</RequireOwner>} />
+            <Route path="/notifications" element={<RequireOwner>{(me) => <Notifications me={me} />}</RequireOwner>} />
+            <Route path="/meetups" element={<RequireOwner>{(me) => <Meetups me={me} />}</RequireOwner>} />
+            <Route path="/profile" element={<RequireOwner>{(me) => <Profile me={me} />}</RequireOwner>} />
+            <Route path="/profile/edit" element={<RequireOwner>{(me) => <ProfileEdit me={me} />}</RequireOwner>} />
+            <Route path="/pets" element={<RequireOwner>{(me) => <Pets me={me} />}</RequireOwner>} />
+            <Route path="/pets/new" element={<RequireOwner>{(me) => <NewPet me={me} />}</RequireOwner>} />
+            <Route path="/pets/:petId" element={<RequireOwner>{(me) => <PetDetail me={me} />}</RequireOwner>} />
+            <Route path="/safety" element={<RequireOwner>{(me) => <Safety me={me} />}</RequireOwner>} />
+            <Route path="/report" element={<RequireOwner>{() => <Report />}</RequireOwner>} />
+            <Route path="/owners/:ownerId" element={<RequireOwner>{(me) => <OwnerProfilePage me={me} />}</RequireOwner>} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/legal/:doc" element={<Legal />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </HeaderSlot.Provider>
       </div>
       <footer className={`${bottom} flex-wrap justify-center gap-x-4 border-t border-line px-4 py-3 text-sm text-muted`}>
         <Link className="py-2 underline" to="/legal/terms">Terms</Link>

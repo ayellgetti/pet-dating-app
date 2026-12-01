@@ -209,9 +209,11 @@ Added 2026-12-01.
 
 Added 2026-12-01.
 
-- Navigation is Discover, Matches, My pets, Profile, and Safety. The app name leads home. Messages live inside a match, and there is no separate notifications screen: unread matches are marked in the list.
-- Discovery is a card list with visible Like, Pass, and Save buttons and no swipe gestures. Cards always state the Social intent and show distance as a range.
-- Every other-owner card offers report and block; the chat adds unmatch. Blocking, unmatching, and deleting confirm with the browser's dialog.
+- Navigation is Discover, Matches, My pets, Profile, and Safety. The app name leads home. Messages live inside a match. Notifications have their own screen since ADR-022.
+- Discovery is a two-column grid with visible Like and Pass buttons and no swipe gestures; a tile opens the pet's profile, which adds Save, report, and block (redesigned 2026-12-01). Tiles and profiles always state the Social intent and show distance as a range.
+- A signed-out visitor to `/` sees a welcome screen; private pages send them to log in. The owner profile is viewed at `/profile` and edited at `/profile/edit`.
+- The match list shows each match's latest message, cut to 140 characters, to its two owners only, and can be searched by name among the matches loaded.
+- Every pet profile offers report and block; the chat adds unmatch. Blocking, unmatching, and deleting confirm with the browser's dialog.
 - The chat asks for new messages every 5 seconds while it is open and the page is visible. Realtime transport remains open.
 - Cached details of other people and their messages are dropped on leaving the screen.
 - A card states only that the owner's email is verified.

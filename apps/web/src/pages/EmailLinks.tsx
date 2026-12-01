@@ -7,7 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 const toSignIn = (
   <p>
-    <Link className="underline" to="/login">Go to sign in</Link>
+    <Link className="underline" to="/login">Go to log in</Link>
   </p>
 );
 

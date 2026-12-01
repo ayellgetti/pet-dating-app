@@ -47,6 +47,8 @@ All notable project changes should be recorded here.
 - 2026-12-01: Real email over SMTP when configured, sent after saving, with retries, a per-address cap, and message text erased once sent. New dependency: `nodemailer`.
 - 2026-12-01: Database migration `email_delivery` (`email_outbox` send time, tries, and sent time).
 - 2026-12-01: Administrators can see accounts waiting to be deleted, longest first. Read only, and each look is audited. Narrow screens no longer squash the moderator app's navigation.
+- 2026-12-01: Redesigned to the owner's reference: welcome, log in and sign up (password reveal and repeat), a two-column discovery grid, full-screen pet profiles, own profile view and edit screens, a match list with latest messages and search, flatter notifications, a new chat writing bar, relative times, and a filter icon in the header. "Sign in" now reads "Log in". The website's opening section matches.
+- 2026-12-01: `GET /api/matches` adds `lastMessage`, and `GET /api/notifications` adds `petPhotoId`.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

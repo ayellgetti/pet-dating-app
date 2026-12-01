@@ -58,6 +58,22 @@ describe('message notices', () => {
   });
 });
 
+describe('pictures on notices', () => {
+  test('carry the other pet’s approved photo only', async () => {
+    const { asha, ravi, say } = await setup();
+    const media = (moderationStatus: 'PENDING' | 'APPROVED') =>
+      prisma.media.create({
+        data: { id: crypto.randomUUID(), ownerId: asha.id, petId: asha.petId, kind: 'PET_PHOTO', moderationStatus, width: 1, height: 1, sizeBytes: 1 },
+      });
+    await media('PENDING');
+    await say(asha);
+    const photo = async () => (await call('/notifications', undefined, { cookie: ravi.cookie })).body.data[0].petPhotoId;
+    assert.equal(await photo(), null);
+    const approved = await media('APPROVED');
+    assert.equal(await photo(), approved.id);
+  });
+});
+
 describe('meetup notices', () => {
   test('each change tells the other owner', async () => {
     const { asha, ravi, ids, propose } = await setup();

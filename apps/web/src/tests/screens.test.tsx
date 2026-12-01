@@ -34,7 +34,7 @@ describe('profile', () => {
   ];
 
   test('saving sends trimmed fields and the chosen place, with the data credit shown', async () => {
-    const { sent, user } = open('/profile', { ...signedIn({ bio: 'old' }), '/api/localities': ok(places), 'PATCH /api/me': ok(owner) });
+    const { sent, user } = open('/profile/edit', { ...signedIn({ bio: 'old' }), '/api/localities': ok(places), 'PATCH /api/me': ok(owner) });
     await user.selectOptions(await screen.findByLabelText('Where are you? (optional)'), 'Pune: Baner');
     expect(screen.getByRole('option', { name: 'Pune (whole city)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'GeoNames' }).getAttribute('href')).toBe('https://www.geonames.org');
@@ -46,7 +46,7 @@ describe('profile', () => {
 
   test('if places cannot be loaded, saving leaves the chosen one alone', async () => {
     const location = { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', locality: 'Baner' };
-    const { sent, user } = open('/profile', { ...signedIn({ localityId: petId, location }), 'PATCH /api/me': ok(owner) });
+    const { sent, user } = open('/profile/edit', { ...signedIn({ localityId: petId, location }), 'PATCH /api/me': ok(owner) });
     expect(await screen.findByText(/We could not load the list of places/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save profile' }));
     await screen.findByText('Profile saved.');
@@ -55,27 +55,27 @@ describe('profile', () => {
 
   test('a retired place stays selected, and an empty list says so', async () => {
     const location = { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', locality: 'Old Area' };
-    open('/profile', { ...signedIn({ localityId: petId, location }), '/api/localities': ok([]) });
+    open('/profile/edit', { ...signedIn({ localityId: petId, location }), '/api/localities': ok([]) });
     const select = (await screen.findByLabelText('Where are you? (optional)')) as HTMLSelectElement;
     expect(select.value).toBe(petId);
     expect(screen.getByRole('option', { name: 'Pune: Old Area (no longer offered)' })).toBeTruthy();
   });
 
   test('with no places at all the form says so', async () => {
-    open('/profile', { ...signedIn(), '/api/localities': ok([]) });
+    open('/profile/edit', { ...signedIn(), '/api/localities': ok([]) });
     expect(await screen.findByText('No places are available to choose yet.')).toBeTruthy();
   });
 
   test('the daily change limit is explained', async () => {
     const message = 'You can change your location 3 times in 24 hours. Try again later.';
-    const { user } = open('/profile', { ...signedIn(), '/api/localities': ok(places), 'PATCH /api/me': fail(429, 'LOCATION_CHANGE_LIMIT', message) });
+    const { user } = open('/profile/edit', { ...signedIn(), '/api/localities': ok(places), 'PATCH /api/me': fail(429, 'LOCATION_CHANGE_LIMIT', message) });
     await user.selectOptions(await screen.findByLabelText('Where are you? (optional)'), 'Pune: Baner');
     await user.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(await screen.findByText(message)).toBeTruthy();
   });
 
   test('public display and marketing start unticked and are saved only when the owner ticks them', async () => {
-    const { sent, user } = open('/profile', { ...signedIn(), 'PATCH /api/me': ok(owner) });
+    const { sent, user } = open('/profile/edit', { ...signedIn(), 'PATCH /api/me': ok(owner) });
     const visible = (await screen.findByRole('checkbox', { name: /Show my profile/ })) as HTMLInputElement;
     expect(visible.checked).toBe(false);
     expect((screen.getByRole('checkbox', { name: /product news/ }) as HTMLInputElement).checked).toBe(false);
@@ -86,10 +86,61 @@ describe('profile', () => {
   });
 
   test('an unverified owner sees why editing is off', async () => {
-    open('/profile', signedIn({ status: 'PENDING_VERIFICATION', emailVerified: false }));
+    open('/profile/edit', signedIn({ status: 'PENDING_VERIFICATION', emailVerified: false }));
     expect(await screen.findByText(/Verify your email to make changes/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Save profile' }).closest('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
-    expect((screen.getByLabelText(/Add a photo/) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save profile' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Your name').closest('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Change profile photo') as HTMLInputElement).disabled).toBe(true);
+  });
+  test('the email is shown but cannot be changed here', async () => {
+    open('/profile/edit', signedIn());
+    const email = (await screen.findByLabelText('Email')) as HTMLInputElement;
+    expect([email.value, email.readOnly]).toEqual([owner.email, true]);
+    expect(screen.getByRole('link', { name: 'Back to profile' }).getAttribute('href')).toBe('/profile');
+  });
+
+  test('a new profile photo is uploaded from the camera button, and shows its review state', async () => {
+    const { sent } = open('/profile/edit', {
+      ...signedIn({ avatar: { id: otherId, moderationStatus: 'PENDING' } }),
+      'POST /api/me/avatar': { status: 201, body: { data: {} } },
+    });
+    const input = await screen.findByLabelText('Change profile photo');
+    expect(screen.getByRole('img', { name: 'Your profile photo' }).getAttribute('src')).toBe(`/api/media/${otherId}`);
+    expect(screen.getByText(/Waiting for review/)).toBeTruthy();
+    const file = new File(['abc'], 'me.jpg', { type: 'image/jpeg' });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByText(/A moderator will review it/)).toBeTruthy();
+    expect(sent[0]?.body).toBe(file);
+  });
+});
+
+describe('profile view', () => {
+  const location = { countryCode: 'IN', region: 'Maharashtra', city: 'Pune', locality: 'Baner' };
+  const withPhotos = { ...pet, photos: [{ id: otherId, moderationStatus: 'APPROVED' }] };
+
+  test('shows who you are, what others see, and the way to edit', async () => {
+    open('/profile', { ...signedIn({ bio: 'Walks daily.', location }), '/api/pets': ok([]) });
+    expect(await screen.findByRole('heading', { name: 'Profile' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/profile/edit');
+    expect(screen.getAllByText('Asha').length).toBeGreaterThan(0);
+    expect(screen.getByText('Baner, Pune')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'About' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Walks daily.')).toBeTruthy();
+    expect(screen.getByText(/Your profile is hidden/)).toBeTruthy();
+    expect(screen.queryByLabelText('Your name')).toBeNull();
+  });
+
+  test('the gallery shows your pets’ photos, each leading to its pet', async () => {
+    const { user } = open('/profile', { ...signedIn(), '/api/pets': ok([withPhotos]) });
+    await user.click(await screen.findByRole('button', { name: 'Gallery' }));
+    const photo = await screen.findByRole('img', { name: 'Photo of Biscuit' });
+    expect(photo.closest('a')!.getAttribute('href')).toBe(`/pets/${petId}`);
+  });
+
+  test('an empty gallery says where to add photos', async () => {
+    const { user } = open('/profile', { ...signedIn(), '/api/pets': ok([pet]) });
+    await user.click(await screen.findByRole('button', { name: 'Gallery' }));
+    expect(await screen.findByRole('link', { name: 'your pets' })).toBeTruthy();
   });
 });
 
@@ -276,6 +327,6 @@ describe('safety', () => {
     await user.selectOptions(await screen.findByLabelText('What is this about?'), 'OTHER');
     delete routes['/api/me'];
     await user.click(screen.getByRole('button', { name: 'Send report' }));
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeTruthy();
   });
 });

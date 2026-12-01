@@ -95,6 +95,12 @@ function react(action: ReactionAction) {
   };
 }
 
+/** What a notice may show of the other pet: its name and first approved photo. */
+const noticePet = {
+  name: true,
+  media: { where: { moderationStatus: 'APPROVED' }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true } },
+} satisfies Prisma.PetSelect;
+
 const matchSelect = {
   id: true,
   createdAt: true,
@@ -102,12 +108,21 @@ const matchSelect = {
   ownerAId: true,
   petA: { select: cardSelect },
   petB: { select: cardSelect },
+  // For the list of conversations: the latest message only.
+  messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1, select: { body: true, createdAt: true, senderOwnerId: true } },
 } satisfies Prisma.MatchSelect;
 
-function toMatch({ id, createdAt, intent, ownerAId, petA, petB }: Prisma.MatchGetPayload<{ select: typeof matchSelect }>, viewerId: string) {
+const PREVIEW_LENGTH = 140;
+
+function toMatch({ id, createdAt, intent, ownerAId, petA, petB, messages }: Prisma.MatchGetPayload<{ select: typeof matchSelect }>, viewerId: string) {
   const [mine, theirs] = ownerAId === viewerId ? [petA, petB] : [petB, petA];
   const band = bandBetween(mine.owner.profile?.locality, theirs.owner.profile?.locality);
-  return { matchId: id, createdAt, intent, myPetId: mine.id, pet: toCard(theirs, band, mine.temperament) };
+  const [last] = messages;
+  // Cut by characters, not code units, so an emoji is never split.
+  const lastMessage = last
+    ? { body: Array.from(last.body).slice(0, PREVIEW_LENGTH).join(''), createdAt: last.createdAt, mine: last.senderOwnerId === viewerId }
+    : null;
+  return { matchId: id, createdAt, intent, myPetId: mine.id, pet: toCard(theirs, band, mine.temperament), lastMessage };
 }
 
 export function createMatchingRouter() {
@@ -242,11 +257,14 @@ export function createMatchingRouter() {
     const { data, meta } = toPage(rows, (n) => n.id, cursor);
     const shown = await prisma.match.findMany({
       where: { AND: [{ id: { in: data.map((n) => n.matchId) } }, visibleMatches(ownerId)] },
-      select: { id: true, ownerAId: true, petA: { select: { name: true } }, petB: { select: { name: true } } },
+      select: { id: true, ownerAId: true, petA: { select: noticePet }, petB: { select: noticePet } },
     });
-    const names = new Map(shown.map((m) => [m.id, (m.ownerAId === ownerId ? m.petB : m.petA).name]));
+    const others = new Map(shown.map((m) => [m.id, m.ownerAId === ownerId ? m.petB : m.petA]));
     res.json({
-      data: data.map((n) => ({ ...n, matchId: names.has(n.matchId) ? n.matchId : null, petName: names.get(n.matchId) ?? null })),
+      data: data.map((n) => {
+        const pet = others.get(n.matchId);
+        return { ...n, matchId: pet ? n.matchId : null, petName: pet?.name ?? null, petPhotoId: pet?.media[0]?.id ?? null };
+      }),
       meta,
     });
   });

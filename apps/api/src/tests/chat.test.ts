@@ -31,6 +31,19 @@ describe('match chat', () => {
     assert.deepEqual((await read(ravi, matchId)).body.data.map((m: { mine: boolean }) => m.mine), [true, false]);
   });
 
+  test('the match list carries the latest message, shortened, and says who wrote it', async () => {
+    const { asha, ravi, matchId } = await matched();
+    const latest = async (me: Owner) => (await call('/matches', undefined, { cookie: me.cookie })).body.data[0].lastMessage;
+    assert.equal(await latest(asha), null);
+    await send(asha, matchId, 'first');
+    await send(ravi, matchId, 'y'.repeat(300));
+    const seen = await latest(asha);
+    assert.deepEqual(Object.keys(seen).sort(), ['body', 'createdAt', 'mine']);
+    assert.deepEqual([seen.body, seen.mine], ['y'.repeat(140), false]);
+    assert.equal((await latest(ravi)).mine, true);
+    assert.equal((await call(`/matches/${matchId}`, undefined, { cookie: asha.cookie })).body.data.lastMessage.mine, false);
+  });
+
   test('only the two owners can read or write', async () => {
     const { ids, asha, matchId } = await matched();
     await send(asha, matchId, 'private');

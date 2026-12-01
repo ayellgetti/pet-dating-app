@@ -2,7 +2,7 @@ import { api, ApiError, Loaded } from '@pet/client';
 import { Alert, Page } from '@pet/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { Heart, Paw } from '../icons';
+import { Back, Heart, Paw } from '../icons';
 import { type Me } from '../session';
 import { NeedsVerification, type Match } from './Matches';
 import type { Pet } from './petFields';
@@ -39,12 +39,18 @@ export function Matched({ me }: { me: Me }) {
     <Loaded query={match} title="Match">
       {({ pet, myPetId }) => {
         const mine = pets.data?.find((p) => p.id === myPetId);
-        const title = `It is a match with ${pet.name}!`;
+        const back = `/discover?pet=${myPetId}`;
         return (
           <Page
-            title={title}
+            title="Match"
             heading={
-              <div className="flex flex-col items-center gap-8 pt-6">
+              <div className="flex flex-col items-center gap-8">
+                <div className="relative flex min-h-11 w-full items-center justify-center">
+                  <Link to={back} aria-label="Back to discover" className="absolute left-0 flex h-11 w-11 items-center justify-center rounded-full hover:bg-primary-soft">
+                    <Back />
+                  </Link>
+                  <p className="text-lg font-bold">Match</p>
+                </div>
                 <div className="relative flex">
                   <Face photoId={mine?.photos[0]?.id} name={mine?.name ?? 'your pet'} />
                   <span className="-ml-6">
@@ -54,17 +60,17 @@ export function Matched({ me }: { me: Me }) {
                     <Heart className="h-7 w-7" />
                   </span>
                 </div>
-                <h1 className="text-center text-3xl font-bold text-primary">{title}</h1>
+                <h1 className="text-center text-3xl font-bold text-primary">Congrats, it’s a match!</h1>
               </div>
             }
           >
             <p className="text-center text-muted">
-              You and {pet.owner.displayName ?? 'the other owner'} liked each other's pets. Say hello and plan a playdate.
+              Start a conversation with {pet.owner.displayName ?? 'the other owner'} about {pet.name}.
             </p>
             <Link className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-primary font-semibold text-surface shadow-lift" to={`/matches/${matchId}`}>
-              Send a message
+              Send message
             </Link>
-            <Link className="flex min-h-12 items-center justify-center rounded-full border border-primary font-semibold text-primary-strong" to={`/discover?pet=${myPetId}`}>
+            <Link className="flex min-h-12 items-center justify-center rounded-full border border-primary font-semibold text-primary-strong" to={back}>
               Keep looking
             </Link>
             <p className="text-center text-sm text-muted">Social match. Meet in a public place, and never share your home address early on.</p>

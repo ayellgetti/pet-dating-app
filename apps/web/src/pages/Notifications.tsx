@@ -7,8 +7,17 @@ import { Link } from 'react-router-dom';
 import { EditingNotice } from '../common';
 import { Calendar, Chat, Heart } from '../icons';
 import { type Me } from '../session';
+import { ago, useClock } from '../time';
 
-type Notice = { id: string; type: NotificationType; matchId: string | null; petName: string | null; readAt: string | null; createdAt: string };
+type Notice = {
+  id: string;
+  type: NotificationType;
+  matchId: string | null;
+  petName: string | null;
+  petPhotoId: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
 
 /** shortcut: asked again every 30 seconds, and nothing arrives while the app is closed; add push with a delivery provider. */
 export const NOTICE_REFRESH_MS = 30_000;
@@ -38,22 +47,53 @@ export function useMarkRead(enabled: boolean, about: (notice: Notice) => boolean
   }, [ids, client]);
 }
 
-function text({ type, petName }: Notice) {
-  const about = petName ? ` about ${petName}` : '';
-  return {
-    MATCH_CREATED: `You have a new match${petName ? ` with ${petName}` : ''}.`,
-    MESSAGE_RECEIVED: `New message${about}.`,
-    MEETUP_PROPOSED: `A meetup was proposed${about}.`,
-    MEETUP_ACCEPTED: `A meetup${about} is confirmed.`,
-    MEETUP_DECLINED: `A meetup${about} was declined.`,
-    MEETUP_RESCHEDULED: `New terms were proposed for a meetup${about}.`,
-    MEETUP_CANCELLED: `A meetup${about} was cancelled. Do not go.`,
-  }[type];
-}
+/** What happened, in a few words that follow the pet's name. */
+const WHAT: Record<NotificationType, string> = {
+  MATCH_CREATED: 'New match',
+  MESSAGE_RECEIVED: 'New message',
+  MEETUP_PROPOSED: 'Meetup proposed',
+  MEETUP_ACCEPTED: 'Meetup confirmed',
+  MEETUP_DECLINED: 'Meetup declined',
+  MEETUP_RESCHEDULED: 'New meetup time proposed',
+  MEETUP_CANCELLED: 'Meetup cancelled. Do not go.',
+};
 
 const iconFor = (type: NotificationType) => (type === 'MATCH_CREATED' ? Heart : type === 'MESSAGE_RECEIVED' ? Chat : Calendar);
 
+function Row({ notice }: { notice: Notice }) {
+  const { type, matchId, petName, petPhotoId, readAt, createdAt } = notice;
+  const Icon = iconFor(type);
+  return (
+    <Link
+      // A meetup notice, and any whose match is gone, is answered on the meetups screen.
+      to={matchId && !type.startsWith('MEETUP_') ? `/matches/${matchId}` : '/meetups'}
+      className="flex min-h-16 items-center gap-3 rounded-2xl px-1 py-3 hover:bg-primary-soft"
+    >
+      {petPhotoId ? (
+        <img src={`/api/media/${petPhotoId}`} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+      ) : (
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+          <Icon className="h-5 w-5" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        {!readAt && <span className="sr-only">Unread. </span>}
+        {petName && <span className="font-bold">{petName}</span>}{' '}
+        <span className={readAt ? 'text-muted' : 'font-semibold'}>{WHAT[type]}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2">
+        <time dateTime={createdAt} title={new Date(createdAt).toLocaleString()} className="text-xs text-muted">
+          {ago(createdAt)}
+        </time>
+        {/* Unread shows as weight and a dot, never by colour alone. */}
+        <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${readAt ? '' : 'bg-primary'}`} />
+      </span>
+    </Link>
+  );
+}
+
 export function Notifications({ me }: { me: Me }) {
+  useClock();
   const active = me.status === 'ACTIVE';
   const notices = useInfiniteQuery({
     queryKey: ['notifications', 'all'],
@@ -85,32 +125,12 @@ export function Notifications({ me }: { me: Me }) {
         </>
       )}
       {notices.data && !list.length && <p>Nothing yet.</p>}
-      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-3xl bg-surface shadow-soft empty:hidden">
-        {list.map((notice) => {
-          const Icon = iconFor(notice.type);
-          return (
-            <li key={notice.id}>
-              <Link
-                // A meetup notice, and any whose match is gone, is answered on the meetups screen.
-                to={notice.matchId && !notice.type.startsWith('MEETUP_') ? `/matches/${notice.matchId}` : '/meetups'}
-                className="flex min-h-16 items-center gap-3 p-4 hover:bg-primary-soft"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  <span className={notice.readAt ? '' : 'font-semibold'}>
-                    {!notice.readAt && <span className="mr-2 text-primary-strong">New</span>}
-                    {text(notice)}
-                  </span>
-                  <time dateTime={notice.createdAt} className="text-sm text-muted">
-                    {new Date(notice.createdAt).toLocaleString()}
-                  </time>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+      <ul className="flex flex-col empty:hidden">
+        {list.map((notice) => (
+          <li key={notice.id}>
+            <Row notice={notice} />
+          </li>
+        ))}
       </ul>
       {notices.hasNextPage && (
         <Button variant="secondary" loading={notices.isFetchingNextPage} onClick={() => notices.fetchNextPage()}>

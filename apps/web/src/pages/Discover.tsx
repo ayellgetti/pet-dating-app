@@ -2,13 +2,16 @@ import { api, apiPage, Loaded, words } from '@pet/client';
 import { DISCOVERY_NOTICE, RADIUS_CHOICES_KM, SPECIES, TEMPERAMENT_TAGS, type Species } from '@pet/types';
 import { Alert, Button, Page, SelectField } from '@pet/ui';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useContext, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
-import { Bookmark, Cross, Heart, Sliders } from '../icons';
+import { HeaderSlot } from '../header';
+import { Bookmark, Cross, Filter, Heart } from '../icons';
 import { type Me } from '../session';
+import { closeSheet, Sheet } from '../Sheet';
 import { placeLabel } from './localities';
-import { BlockButton, PetCard, useReaction, type OtherPet, type Reaction } from './PetCard';
+import { BlockButton, PetProfile, PetTile, useReaction, type OtherPet, type Reaction } from './PetCard';
 import type { Pet } from './petFields';
 
 /** The same conditions the API applies, so the screen can say what is missing before searching. */
@@ -24,7 +27,7 @@ function WithSearcher({
 }: {
   me: Me;
   title: string;
-  /** Shown beside the title, once there is something to search. */
+  /** A button for the app header, once there is something to search. */
   corner?: (pet: Pet) => ReactNode;
   children: (pet: Pet) => ReactNode;
 }) {
@@ -45,10 +48,11 @@ function WithSearcher({
         const offered = list.filter(isOffered);
         const pet = offered.find((p) => p.id === params.get('pet')) ?? offered[0];
         return (
-          <Page title={title} action={me.localityId && pet ? corner?.(pet) : undefined}>
+          <Page title={title}>
+            {me.localityId && pet && corner?.(pet)}
             {!me.localityId && (
               <Alert tone="info">
-                <Link className="underline" to="/profile">Choose your location</Link> to see pets near you.
+                <Link className="underline" to="/profile/edit">Choose your location</Link> to see pets near you.
               </Alert>
             )}
             {!pet && (
@@ -140,17 +144,9 @@ function FilterSheet({
   onApply: (filters: Filters) => void;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
   // What the form starts from. "Clear" replaces it, and the new key rebuilds the fields.
   const [start, setStart] = useState({ values: filters, key: 0 });
   const fits = SPECIES[species] as readonly string[];
-  // A modal dialog keeps the keyboard inside, closes with Escape and returns focus afterwards.
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
-  const close = () => dialog.current?.close();
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -162,23 +158,16 @@ function FilterSheet({
       activityLevels: all('activityLevels'),
       temperament: all('temperament'),
     });
-    close();
+    closeSheet(event.currentTarget);
   }
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={title}
-      onClose={onClose}
-      className="m-0 mx-auto mt-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[2rem] bg-surface p-0 text-text backdrop:bg-black/50"
-    >
+    <Sheet label="Filters" onClose={onClose}>
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
-        <button type="button" aria-label="Close filters" onClick={close} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-primary-soft">
+        <button type="button" aria-label="Close filters" onClick={(e) => closeSheet(e.currentTarget)} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-primary-soft">
           <Cross />
         </button>
-        <h2 id={title} className="text-lg font-bold">
-          Filters
-        </h2>
+        <h2 className="text-lg font-bold">Filters</h2>
         <button type="button" onClick={() => setStart(({ key }) => ({ values: NO_FILTERS, key: key + 1 }))} className="min-h-11 px-2 text-sm font-semibold text-primary-strong">
           Clear
         </button>
@@ -189,7 +178,7 @@ function FilterSheet({
             <span className="block font-semibold">Location</span>
             <span className="text-sm text-muted">{place ?? 'Your chosen area'}</span>
           </p>
-          <Link className="flex min-h-11 items-center text-sm font-semibold text-primary-strong underline" to="/profile">
+          <Link className="flex min-h-11 items-center text-sm font-semibold text-primary-strong underline" to="/profile/edit">
             Change location
           </Link>
         </div>
@@ -205,7 +194,7 @@ function FilterSheet({
           </Button>
         </div>
       </form>
-    </dialog>
+    </Sheet>
   );
 }
 
@@ -247,10 +236,29 @@ function CardList({
     if (matchId) navigate(`/matches/${matchId}/matched`);
   });
   const cards = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const [openId, setOpenId] = useState<string>();
+  // Gone once a decision or a block removes the pet from the list.
+  const opened = cards.find((p) => p.petId === openId);
+  const refusal = react.error && <Alert tone="error">{react.error.message}</Alert>;
+  const choice = (pet: OtherPet, action: Reaction, label: string, size: string) => {
+    const Icon = DECISION_ICONS[action];
+    return (
+      <Button
+        key={action}
+        className={size}
+        variant={action === 'like' ? 'primary' : 'secondary'}
+        disabled={react.isPending}
+        aria-label={`${label} ${pet.name}`}
+        onClick={() => react.mutate({ pet, action })}
+      >
+        <Icon className="h-6 w-6" />
+      </Button>
+    );
+  };
 
   return (
     <>
-      {react.error && <Alert tone="error">{react.error.message}</Alert>}
+      {!opened && refusal}
       {query.isPending && <p role="status">Looking…</p>}
       {query.isError && (
         <>
@@ -261,35 +269,51 @@ function CardList({
         </>
       )}
       {query.data && !cards.length && !query.hasNextPage && <p>{empty}</p>}
-      {cards.map((pet) => (
-        <PetCard
-          key={pet.petId}
-          pet={pet}
-          actions={
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap gap-2">
-                {decisions.map(([action, label]) => {
-                  const Icon = DECISION_ICONS[action];
-                  return (
-                    <Button
-                      key={action}
-                      className="flex-1 px-3"
-                      variant={action === 'like' ? 'primary' : 'secondary'}
-                      disabled={react.isPending}
-                      aria-label={`${label} ${pet.name}`}
-                      onClick={() => react.mutate({ pet, action })}
-                    >
-                      <Icon className="h-5 w-5" />
-                      {label}
-                    </Button>
-                  );
-                })}
+      <ul className="grid grid-cols-2 gap-3 empty:hidden">
+        {cards.map((pet) => (
+          <li key={pet.petId}>
+            <PetTile
+              pet={pet}
+              onOpen={() => {
+                react.reset();
+                setOpenId(pet.petId);
+              }}
+              // Like and pass stay in view on the tile; the rest is in the details.
+              actions={decisions.filter(([action]) => action !== 'save').map(([action, label]) => choice(pet, action, label, 'min-h-11 flex-1 !px-0'))}
+            />
+          </li>
+        ))}
+      </ul>
+      {opened && (
+        <Sheet
+          key={opened.petId}
+          label={opened.name}
+          full
+          onClose={() => {
+            react.reset();
+            setOpenId(undefined);
+          }}
+        >
+          <PetProfile
+            pet={opened}
+            onBack={closeSheet}
+            // Pass and like sit beside the name, round, with like in pink.
+            decisions={decisions.filter(([action]) => action !== 'save').map(([action, label]) => choice(opened, action, label, action === 'like' ? 'h-12 w-12 !px-0' : 'h-12 w-12 !border-line !px-0 !text-primary shadow-soft'))}
+            actions={
+              <div className="flex flex-col gap-2">
+                {refusal}
+                {decisions.some(([action]) => action === 'save') && (
+                  <Button variant="secondary" disabled={react.isPending} aria-label={`Save ${opened.name}`} onClick={() => react.mutate({ pet: opened, action: 'save' })}>
+                    <Bookmark className="h-5 w-5" />
+                    Save for later
+                  </Button>
+                )}
+                <BlockButton ownerId={opened.owner.id} about={opened.name} onBlocked={() => remove((p) => p.owner.id === opened.owner.id)} />
               </div>
-              <BlockButton ownerId={pet.owner.id} about={pet.name} onBlocked={() => remove((p) => p.owner.id === pet.owner.id)} />
-            </div>
-          }
-        />
-      ))}
+            }
+          />
+        </Sheet>
+      )}
       {query.hasNextPage && (
         <Button variant="secondary" loading={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
           Show more
@@ -309,12 +333,12 @@ function FilterButton({ count, onClick }: { count: number; onClick: () => void }
       type="button"
       aria-haspopup="dialog"
       onClick={onClick}
-      className="relative flex h-11 w-11 items-center justify-center rounded-full bg-surface text-text shadow-soft hover:bg-primary-soft"
+      className="relative flex h-11 w-11 items-center justify-center rounded-full text-text hover:bg-primary-soft"
     >
-      <Sliders />
+      <Filter />
       <span className="sr-only">{count ? `Filters (${count})` : 'Filters'}</span>
       {count > 0 && (
-        <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold text-surface">
+        <span aria-hidden="true" className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-bold text-surface">
           {count}
         </span>
       )}
@@ -347,12 +371,13 @@ export function Discover({ me }: { me: Me }) {
   // Filters belong to the pet they were chosen for: another species has other choices.
   const [chosen, setChosen] = useState<{ petId: string; filters: Filters }>();
   const [filtering, setFiltering] = useState(false);
+  const headerSlot = useContext(HeaderSlot);
   const filtersFor = (pet: Pet) => (chosen?.petId === pet.id ? chosen.filters : NO_FILTERS);
   return (
     <WithSearcher
       me={me}
       title="Discover"
-      corner={(pet) => <FilterButton count={countOf(filtersFor(pet))} onClick={() => setFiltering(true)} />}
+      corner={(pet) => headerSlot && createPortal(<FilterButton count={countOf(filtersFor(pet))} onClick={() => setFiltering(true)} />, headerSlot)}
     >
       {(pet) => (
         <>

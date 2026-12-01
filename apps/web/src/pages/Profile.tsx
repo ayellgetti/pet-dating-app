@@ -1,106 +1,102 @@
-import { api, orNull, useForm } from '@pet/client';
-import { updateMeSchema } from '@pet/types';
-import { Alert, Button, Card, Checkbox, Page, TextAreaField, TextField } from '@pet/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { api } from '@pet/client';
+import { Alert, Button, Card, Page } from '@pet/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { EditingNotice } from '../common';
-import { Photos } from '../Photos';
-import { canEdit, type Me, type PublicProfile } from '../session';
-import { LocationField } from './LocationField';
+import { Person } from '../icons';
+import { type Me } from '../session';
+import type { Pet } from './petFields';
 import { ProfileCard } from './ProfileCard';
 
-const SETTINGS: [name: keyof Me & string, label: string, group: 'privacy' | 'notify'][] = [
-  ['profileVisible', 'Show my profile to other signed-in owners', 'privacy'],
-  ['showLocation', 'Show my city and area on my profile', 'privacy'],
-  ['notifyMatches', 'Tell me about new matches', 'notify'],
-  ['notifyMessages', 'Tell me about new messages', 'notify'],
-  ['notifyMeetups', 'Tell me about meetup requests and changes', 'notify'],
-  ['marketingEmails', 'Send me product news by email', 'notify'],
-];
+const PHOTO_STATE = { PENDING: 'Waiting for review', REJECTED: 'Rejected', APPROVED: null } as const;
 
-function useSaveMe() {
-  const client = useQueryClient();
-  return {
-    send: (input: unknown) => api<Me>('/me', input, 'PATCH'),
-    onSuccess: (me: Me) => client.setQueryData(['me'], me),
-  };
-}
-
-function DetailsForm({ me }: { me: Me }) {
-  const form = useForm({
-    schema: updateMeSchema,
-    read: (data) => ({
-      displayName: data.get('displayName'),
-      bio: orNull(data, 'bio'),
-      // Left out while the list is not on screen, so saving cannot wipe a chosen place.
-      ...(data.has('localityId') ? { localityId: orNull(data, 'localityId') } : {}),
-    }),
-    ...useSaveMe(),
-  });
+/** The owner's own photos of their pets, newest pets last. */
+function Gallery() {
+  const pets = useQuery({ queryKey: ['pets'], queryFn: () => api<Pet[]>('/pets') });
+  if (pets.isPending) return <p role="status">Loading…</p>;
+  if (pets.isError) {
+    return (
+      <>
+        <Alert tone="error">{pets.error.message}</Alert>
+        <Button onClick={() => pets.refetch()} loading={pets.isFetching}>
+          Try again
+        </Button>
+      </>
+    );
+  }
+  const photos = pets.data.flatMap((pet) => pet.photos.map((photo) => ({ ...photo, pet })));
+  if (!photos.length) {
+    return (
+      <p className="text-center">
+        No photos yet. Add them on the pages of <Link className="underline" to="/pets">your pets</Link>.
+      </p>
+    );
+  }
   return (
-    <Card title="About you">
-      <form onSubmit={form.onSubmit} noValidate>
-        <fieldset disabled={!canEdit(me)} className="flex flex-col gap-4">
-          <TextField label="Your name" name="displayName" defaultValue={me.displayName} error={form.errors.displayName} />
-          <TextAreaField label="About you (optional)" name="bio" defaultValue={me.bio ?? ''} hint="Others may read this. Do not include your address or phone number." error={form.errors.bio} />
-          <LocationField me={me} error={form.errors.localityId} />
-          {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
-          {form.done && <Alert tone="success">Profile saved.</Alert>}
-          <Button type="submit" loading={form.pending}>
-            Save profile
-          </Button>
-        </fieldset>
-      </form>
-    </Card>
-  );
-}
-
-function SettingsForm({ me }: { me: Me }) {
-  const form = useForm({ schema: updateMeSchema, checkboxes: SETTINGS.map(([name]) => name), ...useSaveMe() });
-  const boxes = (group: 'privacy' | 'notify') =>
-    SETTINGS.filter((s) => s[2] === group).map(([name, label]) => (
-      <Checkbox key={name} name={name} defaultChecked={me[name] === true}>
-        {label}
-      </Checkbox>
-    ));
-  return (
-    <Card title="Privacy and notifications">
-      <form onSubmit={form.onSubmit}>
-        <fieldset disabled={!canEdit(me)} className="flex flex-col gap-2">
-          {boxes('privacy')}
-          <p className="mt-2 text-sm text-muted">Notifications appear in the app only; nothing is emailed or pushed. Cancelled meetups are always shown. Product news is not sent yet.</p>
-          {boxes('notify')}
-          {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
-          {form.done && <Alert tone="success">Settings saved.</Alert>}
-          <Button type="submit" loading={form.pending}>
-            Save settings
-          </Button>
-        </fieldset>
-      </form>
-    </Card>
+    <ul className="grid grid-cols-3 gap-2">
+      {photos.map(({ id, moderationStatus, pet }) => (
+        <li key={id}>
+          <Link to={`/pets/${pet.id}`} className="relative block">
+            <img src={`/api/media/${id}`} alt={`Photo of ${pet.name}`} className="aspect-[3/4] w-full rounded-2xl object-cover" />
+            {PHOTO_STATE[moderationStatus] && (
+              <span className="absolute inset-x-1 bottom-1 rounded-full bg-surface px-1 text-center text-xs font-semibold">{PHOTO_STATE[moderationStatus]}</span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export function Profile({ me }: { me: Me }) {
-  const client = useQueryClient();
-  const preview: PublicProfile = me.publicPreview;
+  const [section, setSection] = useState<'About' | 'Gallery'>('About');
+  const place = me.location && [me.location.locality, me.location.city].filter(Boolean).join(', ');
   return (
-    <Page title="Your profile">
+    <Page
+      title="Profile"
+      action={
+        <Link to="/profile/edit" className="flex min-h-11 items-center px-2 font-semibold text-primary-strong">
+          Edit
+        </Link>
+      }
+    >
       <EditingNotice me={me} />
-      <Card title="Profile photo">
-        <Photos
-          photos={me.avatar ? [me.avatar] : []}
-          uploadPath="/me/avatar"
-          alt="Your profile photo"
-          disabled={!canEdit(me)}
-          onChange={() => client.invalidateQueries({ queryKey: ['me'] })}
-        />
-      </Card>
-      <DetailsForm me={me} />
-      <SettingsForm me={me} />
-      <Card title="What others see">
-        {!me.visibleToOthers && <p>Your profile is hidden. This is how it would look if shown.</p>}
-        <ProfileCard profile={preview} />
-      </Card>
+      <div className="flex flex-col items-center gap-1 text-center">
+        {me.avatar ? (
+          <img src={`/api/media/${me.avatar.id}`} alt="Your profile photo" className="h-28 w-28 rounded-full object-cover ring-4 ring-primary-soft" />
+        ) : (
+          <span className="flex h-28 w-28 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <Person className="h-12 w-12" />
+          </span>
+        )}
+        <p className="mt-2 text-xl font-bold">{me.displayName}</p>
+        {place && <p className="text-muted">{place}</p>}
+      </div>
+      <div role="group" aria-label="Profile sections" className="flex justify-center gap-6 border-b border-line">
+        {(['About', 'Gallery'] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={section === name}
+            onClick={() => setSection(name)}
+            className={`-mb-px min-h-11 border-b-2 px-3 font-semibold ${section === name ? 'border-primary text-text' : 'border-transparent text-muted'}`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {section === 'Gallery' ? (
+        <Gallery />
+      ) : (
+        <>
+          <p className="whitespace-pre-line text-center">{me.bio ?? 'You have not written anything about yourself yet.'}</p>
+          <Card title="What others see">
+            {!me.visibleToOthers && <p>Your profile is hidden. This is how it would look if shown.</p>}
+            <ProfileCard profile={me.publicPreview} />
+          </Card>
+        </>
+      )}
     </Page>
   );
 }
