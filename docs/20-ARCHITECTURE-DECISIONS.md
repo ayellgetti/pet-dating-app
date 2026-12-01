@@ -345,6 +345,6 @@ Docker Compose runs PostgreSQL 16 and Redis 7. Published local ports are `54329`
 
 Updated 2026-12-01:
 
-- Compose can also run `api` (4000), `app-web` (5173), `app-crm` (5174), and `website` (5175), plus pgAdmin (5050). The four apps share one development image, `containers/node/22/Dockerfile`, with the code copied in. This is not a production image; hosting stays open.
+- Compose can also run `api` (4000), `app-web` (5173), `app-crm` (5174), and `website` (5175), plus pgAdmin (5050). The four apps share one development image, `containers/node/22/Dockerfile`, with the code copied in. The web apps' `src` and `public` folders and the shared packages' `src` are also mounted read-only, so saved changes show without a rebuild; the API and other files need one. This is not a production image; hosting stays open.
 - Every port is published on `127.0.0.1` only, because the development API serves the email outbox and may skip email verification.
 - `API_PROXY_TARGET` tells the owner and moderator dev servers where the API is. Unset, it is `http://127.0.0.1:4000`.

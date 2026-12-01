@@ -73,6 +73,8 @@ To try the app locally before a list is approved:
 NODE_ENV=development pnpm --filter @pet/api localities docs/22-launch-localities-draft.csv --include-unapproved
 ```
 
+To fill the app with 12 demo owners who can find and match each other, run `pnpm --filter @pet/api demo`. Their sign-in details are in `docs/23-demo-accounts.md`.
+
 `pnpm test` uses the separate `pet_test` database and empties its tables; the tests refuse to run unless the database name ends in `_test`.
 
 ## Run everything in Docker
@@ -83,7 +85,7 @@ An alternative to `pnpm dev` that needs only Docker. Stop `pnpm dev` first, beca
 docker compose up --build -d app-web app-crm website api
 ```
 
-This also starts PostgreSQL, and the API applies database migrations as it starts. The apps are at the addresses above. The code is copied into the image, so run the same command again after changing it. `.env` settings such as `AUTO_VERIFY_EMAIL` and `SMTP_*` apply; the database address and upload folder are set by `docker-compose.yml`, and uploads are shared with `uploads/`.
+This also starts PostgreSQL, and the API applies database migrations as it starts. The apps are at the addresses above. The three web apps show a saved change at once: their `src` and `public` folders, and those of the shared `ui`, `types`, and `client` packages, are mounted into the containers. Everything else is copied into the image, so run the same command again after any other change, such as to the API (including the shared types it uses), to `package.json` or `index.html`, or to dependencies. `.env` settings such as `AUTO_VERIFY_EMAIL` and `SMTP_*` apply; the database address and upload folder are set by `docker-compose.yml`, and uploads are shared with `uploads/`.
 
 ```bash
 docker compose logs -f api app-web app-crm website
