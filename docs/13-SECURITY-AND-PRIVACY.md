@@ -11,6 +11,7 @@ Collect only information necessary to provide the service. Make sensitive fields
 - Do not reveal home location through map pins, metadata or image EXIF.
 - Strip location metadata from uploaded images where feasible.
 - Do not enable live location sharing by default.
+- Discovery uses the centre of an owner-chosen locality and collects no owner coordinates. Distance bands can still reveal the locality, so tell owners before they join (doc 20, ADR-015).
 
 ## 3. Personal and pet data
 

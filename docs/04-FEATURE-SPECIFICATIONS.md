@@ -56,6 +56,7 @@ Acceptance:
 - Filters: species, location radius, age band, size or species-relevant traits, temperament, activity and intent.
 - Exclude own pets, blocked accounts, paused profiles and restricted accounts.
 - Show approximate location only.
+- Radius and distance are measured between the centres of owner-chosen localities and shown as bands (doc 20, ADR-015).
 - Provide explanatory no-results state.
 
 ## 6. Matching
