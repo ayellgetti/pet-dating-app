@@ -7,6 +7,7 @@ import { pageArgs, toPage } from '../../lib/pagination';
 import { requireAuth } from '../auth/session';
 import { bandBetween, cardSelect, toCard } from '../discovery/card';
 import { discoverableBy, loadSearcher, requireActive, visibleMatches } from '../discovery/eligibility';
+import { cancelOrphanedMeetups } from '../meetups/close';
 
 const alreadyMatched = () => new HttpError(409, 'ALREADY_MATCHED', 'You are already matched with this pet.');
 const pairOf = (a: string, b: string) => (a < b ? { petAId: a, petBId: b } : { petAId: b, petBId: a });
@@ -184,6 +185,7 @@ export function createMatchingRouter() {
     const mine = { id: uuidParam(req.params.matchId), OR: [{ ownerAId: userId }, { ownerBId: userId }] };
     if (!(await prisma.match.findFirst({ where: mine, select: { id: true } }))) throw notFound();
     await prisma.match.updateMany({ where: { ...mine, status: 'ACTIVE' }, data: { status: 'ENDED', endedAt: new Date() } });
+    await cancelOrphanedMeetups(userId);
     res.status(204).end();
   });
 

@@ -1,17 +1,13 @@
-import { api } from '@pet/client';
 import { LOCATION_CHANGES_PER_DAY, type Place } from '@pet/types';
 import { Alert, Button, SelectField } from '@pet/ui';
-import { useQuery } from '@tanstack/react-query';
 import type { Me } from '../session';
+import { placeLabel, useLocalities } from './localities';
 
-type Locality = { id: string; city: string; name: string; isCityWide: boolean; source: string };
-
-const label = (city: string, locality: string | null) => (locality ? `${city}: ${locality}` : `${city} (whole city)`);
-const currentLabel = (place: Place) => `${label(place.city, place.locality)} (no longer offered)`;
+const currentLabel = (place: Place) => `${placeLabel(place.city, place.locality)} (no longer offered)`;
 
 /** Picks one of the places the server offers. The phone's position is never asked for. */
 export function LocationField({ me, error }: { me: Me; error?: string }) {
-  const places = useQuery({ queryKey: ['localities'], queryFn: () => api<Locality[]>('/localities') });
+  const places = useLocalities();
 
   if (places.isPending) return <p role="status">Loading places…</p>;
   if (places.isError) {
@@ -26,7 +22,7 @@ export function LocationField({ me, error }: { me: Me; error?: string }) {
   }
   if (!places.data.length && !me.location) return <p>No places are available to choose yet.</p>;
 
-  const options = Object.fromEntries(places.data.map((p) => [p.id, label(p.city, p.isCityWide ? null : p.name)]));
+  const options = Object.fromEntries(places.data.map((p) => [p.id, placeLabel(p.city, p.isCityWide ? null : p.name)]));
   // A place retired after it was chosen stays selectable, so saving other fields does not remove it.
   if (me.localityId && me.location && !options[me.localityId]) options[me.localityId] = currentLabel(me.location);
   return (

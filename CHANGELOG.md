@@ -30,6 +30,9 @@ All notable project changes should be recorded here.
 - 2026-12-01: Phase 2.4. Text chat between matched owners, unmatch, and a per-account message limit.
 - 2026-12-01: Database migration `phase2_messages` (`messages`).
 - 2026-12-01: Phase 2.5. Owner screens to discover and save pets, matches, chat with unmatch, report and block, and pet reports. Navigation changed to Discover, Matches, My pets, Profile, Safety.
+- 2026-12-01: Phase 3.1. Meetup API: public-place proposals agreed by both owners, rescheduling, cancellation (automatic when a match is lost), and private feedback.
+- 2026-12-01: Database migration `phase3_meetups` (`meetups`, `meetup_events`, `meetup_feedback`).
+- 2026-12-01: Phase 3.2. Meetup screens in the owner app: propose, accept or decline, change, cancel, private feedback, and reporting a safety concern. Meetup plans now include the other owner's id. The owner app and marketing site no longer say meetups are unavailable.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

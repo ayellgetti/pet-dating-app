@@ -4,6 +4,7 @@ import { prisma } from '../../db';
 import { HttpError, notFound, parse, rateLimit, uuidParam } from '../../lib/http';
 import { PAGE_SIZE, toPage } from '../../lib/pagination';
 import { requireAuth } from '../auth/session';
+import { cancelOrphanedMeetups } from '../meetups/close';
 
 /** Blocking and reporting are open to every signed-in account, including unverified ones. */
 export function createSafetyRouter() {
@@ -17,6 +18,7 @@ export function createSafetyRouter() {
     if (blockedId === blockerId) throw new HttpError(400, 'CANNOT_TARGET_SELF', 'You cannot block yourself.');
     if (!(await prisma.user.findUnique({ where: { id: blockedId }, select: { id: true } }))) throw notFound();
     await prisma.block.createMany({ data: [{ blockerId, blockedId }], skipDuplicates: true });
+    await cancelOrphanedMeetups(blockerId);
     res.status(204).end();
   });
 
@@ -62,6 +64,7 @@ export function createSafetyRouter() {
       data: { ...input, targetOwnerId, reporterId },
       select: { id: true, status: true, createdAt: true },
     });
+    await cancelOrphanedMeetups(reporterId);
     res.status(201).json({ data: report });
   });
 

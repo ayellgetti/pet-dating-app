@@ -122,7 +122,7 @@ export function Report() {
   return (
     <Page title={ownerId ? 'Report this owner' : petId ? 'Report this pet' : 'Make a report'}>
       <form className="flex flex-col gap-4" onSubmit={form.onSubmit} noValidate>
-        <SelectField label="What is this about?" name="category" empty="Choose one" error={form.errors.category} options={Object.fromEntries(REPORT_CATEGORIES.map((c) => [c, words(c)]))} />
+        <SelectField label="What is this about?" name="category" empty="Choose one" defaultValue={params.get('category') ?? ''} error={form.errors.category} options={Object.fromEntries(REPORT_CATEGORIES.map((c) => [c, words(c)]))} />
         <TextAreaField label="What happened? (optional)" name="details" error={form.errors.details} />
         {(form.failure || form.errors.targetOwnerId || form.errors.targetPetId) && (
           <Alert tone="error">{form.failure?.message ?? form.errors.targetOwnerId ?? form.errors.targetPetId}</Alert>

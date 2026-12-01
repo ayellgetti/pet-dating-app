@@ -17,7 +17,7 @@ test('the start page links into the app and says what is not available', () => {
   open('/');
   expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe(`${APP_URL}/register`);
   expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(`${APP_URL}/login`);
-  expect(screen.getByRole('region', { name: 'Not available yet' }).textContent).toContain('meetups');
+  expect(screen.getByRole('region', { name: 'Not available yet' }).textContent).toContain('breeding');
   expect(screen.getByRole('region', { name: /Breeding/ }).textContent).toContain('no pet is shown to anyone for breeding');
 });
 

@@ -244,7 +244,8 @@ model Locality {
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
-  owners OwnerProfile[]
+  owners  OwnerProfile[]
+  meetups Meetup[]
 
   @@unique([countryCode, city, name])
   @@map("localities")
@@ -479,6 +480,7 @@ model Match {
 
   notifications Notification[]
   messages      Message[]
+  meetups       Meetup[]
 
   @@unique([petAId, petBId, intent])
   @@index([ownerAId, status])
@@ -528,4 +530,92 @@ model Message {
   @@index([matchId, createdAt])
   @@index([senderOwnerId, createdAt])
   @@map("messages")
+}
+
+/// DECLINED and CANCELLED are final. A meetup whose time has passed keeps its last status.
+enum MeetupStatus {
+  PROPOSED
+  CONFIRMED
+  DECLINED
+  CANCELLED
+}
+
+enum PlaceType {
+  PUBLIC_PARK
+  DOG_PARK
+  OPEN_GROUND
+  PET_FRIENDLY_CAFE
+  PET_STORE
+}
+
+enum MeetupAction {
+  PROPOSED
+  ACCEPTED
+  DECLINED
+  RESCHEDULED
+  CANCELLED
+}
+
+enum MeetupOutcome {
+  MET
+  OTHER_DID_NOT_SHOW
+  DID_NOT_HAPPEN
+}
+
+/// The current terms of a plan between the two owners of a match. The place is a listed area and a public kind of venue.
+model Meetup {
+  id           String       @id @default(uuid()) @db.Uuid
+  matchId      String       @map("match_id") @db.Uuid
+  proposedById String       @map("proposed_by_owner_id") @db.Uuid
+  startsAt     DateTime     @map("starts_at")
+  localityId   String       @map("locality_id") @db.Uuid
+  placeType    PlaceType    @map("place_type")
+  status       MeetupStatus @default(PROPOSED)
+  /// Goes up when the time or place changes.
+  version      Int          @default(1)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  match    Match            @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  locality Locality         @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  events   MeetupEvent[]
+  feedback MeetupFeedback[]
+
+  @@index([matchId, status])
+  @@index([startsAt])
+  @@map("meetups")
+}
+
+/// Every transition, with the terms at that moment. A null actor means the app cancelled it.
+model MeetupEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  meetupId      String       @map("meetup_id") @db.Uuid
+  actorId       String?      @map("actor_id") @db.Uuid
+  action        MeetupAction
+  version       Int
+  startsAt      DateTime     @map("starts_at")
+  localityId    String       @map("locality_id") @db.Uuid
+  placeType     PlaceType    @map("place_type")
+  /// The safety checklist the actor acknowledged, when the action needed it.
+  safetyVersion String?      @map("safety_version")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  meetup Meetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+
+  @@index([meetupId])
+  @@map("meetup_events")
+}
+
+/// Private to the owner who gave it.
+model MeetupFeedback {
+  meetupId  String        @map("meetup_id") @db.Uuid
+  ownerId   String        @map("owner_id") @db.Uuid
+  outcome   MeetupOutcome
+  feltSafe  Boolean       @map("felt_safe")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  meetup Meetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+
+  @@id([meetupId, ownerId])
+  @@map("meetup_feedback")
 }
