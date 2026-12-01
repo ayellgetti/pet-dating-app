@@ -55,6 +55,16 @@ describe('demo data', () => {
     assert.ok(liked.body.data.matchId);
   });
 
+  test('is spread over the last weeks, not all in one day', async () => {
+    await seedDemo();
+    const days = (await prisma.user.findMany({ select: { createdAt: true } })).map((user) => Math.floor((Date.now() - user.createdAt.getTime()) / 86_400_000));
+    assert.ok(Math.max(...days) - Math.min(...days) >= 20);
+    // A reply never comes before the match it belongs to.
+    for (const match of await prisma.match.findMany({ include: { messages: true } })) {
+      assert.ok(match.messages.every((message) => message.createdAt > match.createdAt));
+    }
+  });
+
   test('the staff account can moderate', async () => {
     await seedDemo();
     const staff = await signIn(DEMO_STAFF.email);

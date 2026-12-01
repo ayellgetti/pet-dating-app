@@ -66,6 +66,32 @@ const drawing = (coat: string, back: string) =>
     .jpeg()
     .toBuffer();
 
+/** Days ago that each demo owner joined: uneven, as real sign-ups are, and before the matches below. */
+const JOINED = [27, 25, 24, 20, 20, 17, 13, 12, 9, 6, 6, 3];
+
+/** Everything above happened a moment ago. Moves it back over the last weeks, so the dashboard has a history to show. */
+async function spreadOverTime(owners: { id: string }[]) {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+  await prisma.$transaction(async (tx) => {
+    for (const [index, { id }] of owners.entries()) {
+      const joined = daysAgo(JOINED[index]!);
+      await tx.user.update({ where: { id }, data: { createdAt: joined } });
+      await tx.pet.updateMany({ where: { ownerId: id }, data: { createdAt: joined } });
+    }
+    await tx.user.updateMany({ where: { email: DEMO_STAFF.email }, data: { createdAt: daysAgo(28) } });
+    const matches = await tx.match.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true } });
+    for (const [index, { id }] of matches.entries()) {
+      const made = daysAgo([11, 8, 5, 2][index % 4]!);
+      await tx.match.update({ where: { id }, data: { createdAt: made } });
+      const messages = await tx.message.findMany({ where: { matchId: id }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+      // Each message follows the one before by a few hours.
+      for (const [position, message] of messages.entries()) {
+        await tx.message.update({ where: { id: message.id }, data: { createdAt: new Date(made.getTime() + (position + 1) * 3 * 3_600_000) } });
+      }
+    }
+  });
+}
+
 function assertLocalDevelopment() {
   if (process.env.NODE_ENV !== 'development') throw new Error('Demo data works only with NODE_ENV=development.');
   const host = new URL(process.env.DATABASE_URL ?? '').hostname;
@@ -155,6 +181,7 @@ export async function seedDemo(): Promise<'loaded' | 'exists'> {
       placeType: 'PUBLIC_PARK',
       acknowledgeSafety: true,
     });
+    await spreadOverTime(owners);
     return 'loaded';
   } finally {
     for (const server of servers) server.close();

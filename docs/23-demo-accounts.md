@@ -16,7 +16,7 @@ Or, if you use only Docker, after rebuilding the API image:
 docker compose run --rm --build api pnpm --filter @pet/api demo
 ```
 
-It adds 12 owners in Mumbai, each with one dog offered for social discovery, plus one staff account. If no areas are loaded, it loads the unapproved draft list. Running it again changes nothing. The pictures are drawings, not photos of real animals.
+It adds 12 owners in Mumbai, each with one dog offered for social discovery, plus one staff account. If no areas are loaded, it loads the unapproved draft list. Accounts, matches and messages are dated across the last four weeks, so the moderator dashboard has a history to show. Running it again changes nothing. The pictures are drawings, not photos of real animals.
 
 ## Sign in
 
