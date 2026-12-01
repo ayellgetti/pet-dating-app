@@ -20,7 +20,7 @@ Still open and needing owner approval: final product name, logo, and brand ident
 | Tailwind names for colours, font, and shadows | `packages/ui/tailwind-preset.js` |
 | Buttons, fields, cards, alerts, page layout | `packages/ui/src/index.tsx` |
 | Owner app icons | `apps/web/src/icons.tsx` |
-| Welcome panel | `apps/web/src/Hero.tsx` |
+| Welcome screen and the top of log in and sign up | `apps/web/src/pages/Welcome.tsx`, `apps/web/src/AuthHeading.tsx` |
 | App icon and install colours | each app's `public/icon.svg`, `icon-192.png`, `icon-512.png`, `index.html`, `vite.config.ts` |
 
 The owner app, moderator app, and marketing site share the tokens and shared components, so a change there reaches all three. Change a value in the token file, not in a screen.
@@ -81,7 +81,8 @@ Only fonts already on the device are used: Avenir Next on Apple devices, otherwi
 | Role | Classes | Size / weight |
 |---|---|---|
 | Page title (`h1`) | `text-2xl font-bold` | 24px / 700; centred on phone-width pages, left on wide pages |
-| Welcome and match headline | `text-2xl font-bold` | 24px / 700 |
+| Welcome headline | `text-4xl font-bold` | 36px / 700 |
+| Log in, sign up, and match headlines | `text-3xl font-bold` | 30px / 700 |
 | Pet name on a card | `text-2xl font-bold` | 24px / 700 |
 | Profile name | `text-xl font-bold` | 20px / 700 |
 | Section title (`h2`) | `text-lg font-semibold` | 18px / 600 |
@@ -116,20 +117,26 @@ Only fonts already on the device are used: Avenir Next on Apple devices, otherwi
 | Secondary button | White pill, grey outline |
 | Destructive button | White pill, red outline and text |
 | Disabled or loading button | 60% opacity; loading reads "Please wait…" |
-| Input and select | White pill, grey outline, 48px; red outline and message on error |
+| Input and select | White pill, grey outline, 48px; red outline and message on error. Log in and sign up show the label inside the empty field and keep it for screen readers |
+| Password field | An eye button shows or hides what was typed |
 | Card | White, 24px corners, soft shadow, 20px padding |
 | Alert | White, coloured left edge, begins with "Problem:", "Done:", or "Note:" |
-| Header | Paw mark and name; round bell button with unread count |
+| Header | Paw mark and name; round bell button with unread count; on Discover, a small filter icon beside it. Absent on the welcome, log-in, and sign-up screens |
 | Bottom bar (phones) | Discover, Matches, **My pets** raised in the middle, Profile, Safety; icon and label. Selected: bold pink |
 | Top bar (wide screens) | Same links in a row; selected one has a soft pink pill |
-| Welcome panel | Pink gradient, white paw circle, headline, on sign-in and sign-up |
-| Pet card | 4:5 photo, name, Social badge, and distance over a dark shade; facts, trait chips, bio, owner; Pass, Save, Like; block and report |
-| No photo | Pink gradient with a paw and "No photo yet" |
-| Match screen | Both pets' round pictures overlapping with a heart, "It is a match with …!", Send a message, Keep looking, safety line. Shown to the owner whose like completed the match |
-| Filter screen | Sheet from the bottom over a dimmed page (modal dialog): close, title, Clear; location with a change link; distance slider with three stops; choices as pills (filled when chosen); fixed Apply button. Opened by a round filter icon in the top right corner of Discover, level with the title, with a badge for how many are in use |
-| List (matches, notifications) | One white block with dividers; round avatar or icon; pink pill for what is new |
-| Chat screen | Back arrow, pet picture, title, owner and "Social match", three-dot menu with Report, Unmatch, Block; safety line; meetup bar; writing bar fixed to the bottom on phones, with a pill field and round send button. The bottom navigation and footer are hidden on phones |
-| Chat bubble | Own: pink, right. Other: light grey (`line`), left. Time under each. Each says who for screen readers |
+| Welcome | Full pink gradient, large paw, headline at the lower left, outlined Log in and white Sign up |
+| Log in and sign up | Back arrow and screen name, large title with one line under it, pill fields. Log in: forgot link, "or", Sign up with email. Sign up: repeated password, date of birth, three consent boxes |
+| Discover grid | Two tiles to a row: 3:4 picture, Social badge, name and distance over a dark shade, round Pass and Like beneath. Tapping the picture opens the pet's profile |
+| Pet profile | Full screen: large picture with a back button, a white sheet riding over it with name and age, facts, Social badge, round Pass and Like; then Location, About, Temperament chips, Gallery, owner, Save for later, Block, Report |
+| No photo | Pink gradient with a paw; "No photo yet" on the pet profile |
+| Match screen | Both pets' round pictures overlapping with a heart, "Congrats, it's a match!", Send message, Keep looking, safety line. Shown to the owner whose like completed the match |
+| Filter screen | Sheet from the bottom over a dimmed page (modal dialog): close, title, Clear; location with a change link; distance slider with three stops; choices as pills (filled when chosen); fixed Apply button. A badge on the header icon shows how many are in use |
+| Match list | Flat rows: round picture, pet name with Social badge, the latest message (bold when new), how long ago, pink dot for new. Search by name and a menu with Your meetups in the corner |
+| Notification list | Flat rows: round pet picture or icon, pet name and what happened, how long ago, pink dot and bold when unread |
+| Chat screen | Back arrow, pet picture, title, owner and "Social match", three-dot menu with Report, Unmatch, Block; safety line; meetup bar; one rounded writing bar with the send button inside, fixed to the bottom on phones, where the bottom navigation and footer are hidden |
+| Chat bubble | Own: pink, right. Other: light grey (`line`), left. Square corner towards the sender; "2 min ago" under each. Each says who for screen readers |
+| Own profile | Round picture, name, area; About and Gallery buttons; Edit in the corner. About shows what others see. Gallery shows the owner's pet photos with review state |
+| Edit profile | Back arrow, Save in the corner, round picture with a camera button, underlined fields, read-only email, then privacy and notification settings |
 
 Still to design: tabs, toasts, loading skeletons, subscription and ad cards.
 
@@ -144,7 +151,7 @@ Every interactive component should define default, hover, focus, active, disable
 
 ## 9. Iconography and imagery
 
-- One family: hand-drawn line icons on a 24px grid, 1.8px stroke, in `apps/web/src/icons.tsx`: compass, chat, paw, person, shield, bell, heart, cross, bookmark, back, send, dots, sliders, calendar.
+- One family: hand-drawn line icons on a 24px grid, 1.8px stroke, in `apps/web/src/icons.tsx`: compass, chat, paw, person, shield, bell, heart, cross, bookmark, back, send, dots, filter, search, camera, calendar.
 - Icons are decorative (`aria-hidden`). A visible or screen-reader label always carries the meaning.
 - Use real, licensed or user-uploaded pet images. None are bundled.
 - Provide fallback images and meaningful alt text.
@@ -159,10 +166,10 @@ Every interactive component should define default, hover, focus, active, disable
 ## 11. Product rules that outrank the look
 
 - Social and breeding stay separate and labelled.
-- Like, Pass, and Save are visible buttons; nothing depends on swiping.
+- Like and Pass are visible buttons on every tile and profile, with Save on the profile; nothing depends on swiping.
 - Report and block stay reachable from profiles, cards, and chats.
 - Distance is a range and a place is an area; no exact location.
-- No control is shown for something that does not work. The reference's social sign-in, voice and video calls, follower counts, online status, photo messages, age and gender interest filters, and side menu are not built and not shown.
+- No control is shown for something that does not work. The reference's social sign-in, voice and video calls, follower counts, online status, photo messages, match requests, phone number, age and gender interest filters, and side menu are not built and not shown.
 
 ## 12. Implementation
 

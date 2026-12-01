@@ -9,19 +9,27 @@ const appButton = 'min-h-12 rounded-full px-6 py-3 text-center font-semibold';
 
 function Home() {
   return (
-    <Page title="Company for your pet, with care" wide>
-      <p className="text-lg">
-        PET Dating App is being built for adult pet owners in India who want to meet other owners of domestic pets. It is not
-        finished.
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <a className={`${appButton} bg-primary text-surface`} href={`${APP_URL}/register`}>
-          Create an account
-        </a>
-        <a className={`${appButton} border border-border bg-surface`} href={`${APP_URL}/login`}>
-          Sign in
-        </a>
-      </div>
+    <Page
+      title="Find friends for your pet"
+      wide
+      heading={
+        <div className="flex flex-col gap-4 rounded-[2rem] bg-gradient-to-br from-primary to-primary-strong px-6 py-12 text-surface">
+          <h1 className="max-w-[14ch] text-4xl font-bold leading-tight sm:text-5xl">Find friends for your pet</h1>
+          <p className="max-w-prose text-lg">
+            PET Dating App is being built for adult pet owners in India who want to meet other owners of domestic pets. It is not
+            finished.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <a className={`${appButton} border-2 border-surface`} href={`${APP_URL}/login`}>
+              Log in
+            </a>
+            <a className={`${appButton} bg-surface text-primary-strong`} href={`${APP_URL}/register`}>
+              Sign up
+            </a>
+          </div>
+        </div>
+      }
+    >
       <Card title="What works today">
         <ul className="list-disc space-y-1 pl-6">
           <li>An account for adults, with a profile you can keep private</li>

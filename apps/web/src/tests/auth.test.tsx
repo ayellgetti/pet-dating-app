@@ -9,14 +9,45 @@ const type = async (user: ReturnType<typeof userEvent.setup>, label: string | Re
 async function fillRegistration(user: ReturnType<typeof userEvent.setup>, dateOfBirth: string) {
   await type(user, 'Email', 'asha@example.test');
   await type(user, 'Password', 'correct-horse-1');
+  await type(user, 'Re-enter password', 'correct-horse-1');
   await type(user, 'Your name', 'Asha');
   await type(user, 'Date of birth', dateOfBirth);
   for (const name of [/terms/, /privacy notice/, /community rules/]) await user.click(screen.getByRole('checkbox', { name }));
 }
 
-test('a signed-out visitor is sent to sign in', async () => {
+test('a signed-out visitor is welcomed, with ways to log in or sign up', async () => {
   open('/');
-  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Find friends for your pet' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/login');
+  expect(screen.getByRole('link', { name: 'Sign up' }).getAttribute('href')).toBe('/register');
+  // The opening screen has no app bar of its own.
+  expect(screen.queryByRole('link', { name: /PET Dating App/ })).toBeNull();
+});
+
+test('a signed-out visitor to a private page is sent to log in', async () => {
+  open('/matches');
+  expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Sign up with email' }).getAttribute('href')).toBe('/register');
+  expect(screen.getByRole('link', { name: 'Back to start' }).getAttribute('href')).toBe('/');
+});
+
+test('the password can be shown and hidden again', async () => {
+  const { user } = open('/login');
+  const password = (await screen.findByLabelText('Password')) as HTMLInputElement;
+  expect(password.type).toBe('password');
+  await user.click(screen.getByRole('button', { name: 'Show password' }));
+  expect(password.type).toBe('text');
+  await user.click(screen.getByRole('button', { name: 'Hide password' }));
+  expect(password.type).toBe('password');
+});
+
+test('two different passwords stop the sign-up', async () => {
+  const { sent, user } = open('/register');
+  await fillRegistration(user, '1990-05-01');
+  await type(user, 'Re-enter password', 'x');
+  await user.click(screen.getByRole('button', { name: 'Create account' }));
+  expect(screen.getByText('The two passwords are not the same.')).toBeTruthy();
+  expect(sent).toEqual([]);
 });
 
 test('an empty sign-up shows an error on each field, focuses the first, and sends nothing', async () => {
@@ -24,9 +55,9 @@ test('an empty sign-up shows an error on each field, focuses the first, and send
   await user.click(screen.getByRole('button', { name: 'Create account' }));
   expect(screen.getByText('Enter a valid email address.')).toBeTruthy();
   expect(screen.getByText('You need to accept the community rules to continue.')).toBeTruthy();
-  const email = screen.getByLabelText('Email');
-  expect(email.getAttribute('aria-invalid')).toBe('true');
-  await waitFor(() => expect(document.activeElement).toBe(email));
+  expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+  const first = screen.getByLabelText('Your name');
+  await waitFor(() => expect(document.activeElement).toBe(first));
   expect(sent).toEqual([]);
 });
 
@@ -66,22 +97,22 @@ test('a server error is announced and what was typed is kept', async () => {
   });
   await type(user, 'Email', 'asha@example.test');
   await type(user, 'Password', 'wrong');
-  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+  await user.click(screen.getByRole('button', { name: 'Log in' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Email or password is incorrect.');
   expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('asha@example.test');
 });
 
-test('signing in shows the home page, and signing out returns to sign in', async () => {
+test('logging in shows the home page, and signing out returns to the welcome', async () => {
   const { user } = open('/login', {
     '/api/auth/login': { status: 200, body: { data: owner } },
     '/api/auth/logout': { status: 204 },
   });
   await type(user, 'Email', owner.email);
   await type(user, 'Password', 'correct-horse-1');
-  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+  await user.click(screen.getByRole('button', { name: 'Log in' }));
   expect(await screen.findByRole('heading', { name: 'Hello, Asha' })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
-  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Find friends for your pet' })).toBeTruthy();
 });
 
 test('an unverified owner is told how to verify', async () => {

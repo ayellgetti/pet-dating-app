@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { Audit } from './pages/Audit';
+import { DeletionRequests } from './pages/DeletionRequests';
 import { Login } from './pages/Login';
 import { Media } from './pages/Media';
 import { ReportDetail, Reports } from './pages/Reports';
@@ -45,7 +46,7 @@ function RequireStaff({ allow, children }: { allow: (me: Staff) => boolean; chil
 export function App() {
   const online = useOnline();
   const me = useMe().data;
-  const links = me && isModerator(me) ? [['/reports', 'Reports'], ['/media', 'Photos'], ...(isAdmin(me) ? [['/audit', 'Audit log']] : [])] : [];
+  const links = me && isModerator(me) ? [['/reports', 'Reports'], ['/media', 'Photos'], ...(isAdmin(me) ? [['/deletion-requests', 'Deletion requests'], ['/audit', 'Audit log']] : [])] : [];
   const moderator = (page: ReactNode) => <RequireStaff allow={isModerator}>{page}</RequireStaff>;
 
   return (
@@ -55,9 +56,9 @@ export function App() {
           PET Moderation
         </Link>
         {links.length > 0 && (
-          <nav aria-label="Main" className="flex gap-2">
+          <nav aria-label="Main" className="flex flex-wrap gap-2">
             {links.map(([to, label]) => (
-              <NavLink key={to} to={to!} className={({ isActive }) => `flex min-h-11 items-center px-2 ${isActive ? 'font-bold text-primary underline' : ''}`}>
+              <NavLink key={to} to={to!} className={({ isActive }) => `flex min-h-11 items-center whitespace-nowrap px-2 ${isActive ? 'font-bold text-primary underline' : ''}`}>
                 {label}
               </NavLink>
             ))}
@@ -81,6 +82,7 @@ export function App() {
         <Route path="/reports" element={moderator(<Reports />)} />
         <Route path="/reports/:reportId" element={moderator(<ReportDetail />)} />
         <Route path="/media" element={moderator(<Media />)} />
+        <Route path="/deletion-requests" element={<RequireStaff allow={isAdmin}><DeletionRequests /></RequireStaff>} />
         <Route path="/audit" element={<RequireStaff allow={isAdmin}><Audit /></RequireStaff>} />
         <Route
           path="*"

@@ -137,6 +137,40 @@ describe('reports', () => {
   });
 });
 
+describe('deletion requests', () => {
+  const admin = { '/api/me': staff(['ADMIN']) };
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
+  const request = (id: string, email: string, days: number, status = 'DELETION_REQUESTED') => ({ id, email, status, requestedAt: ago(days) });
+
+  test('an administrator sees who is waiting, for how long, and that nothing is deleted here', async () => {
+    const { writes, user } = open('/reports', {
+      ...admin,
+      '/api/admin/reports': ok([]),
+      '/api/admin/deletion-requests': ok([request('1', 'ten@example.test', 10, 'SUSPENDED'), request('2', 'one@example.test', 1), request('3', 'new@example.test', 0)]),
+    });
+    await user.click(await screen.findByRole('link', { name: 'Deletion requests' }));
+    const row = async (email: string) => (await screen.findByText(email)).closest('tr')!.textContent;
+    expect(await row('ten@example.test')).toContain('10 days');
+    expect(await row('ten@example.test')).toContain('Suspended');
+    expect(await row('one@example.test')).toContain('1 day');
+    expect(await row('new@example.test')).toContain('Less than a day');
+    expect(screen.getByText(/Nothing is deleted from this screen/)).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  test('says when nobody is waiting', async () => {
+    open('/deletion-requests', { ...admin, '/api/admin/deletion-requests': ok([]) });
+    expect(await screen.findByText('Nobody is waiting to be deleted.')).toBeTruthy();
+  });
+
+  test('is for administrators: a moderator sees no link and nothing is requested', async () => {
+    const { calls } = open('/deletion-requests', moderator);
+    expect(await screen.findByRole('heading', { name: 'No access' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Deletion requests' })).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual(['/api/me']);
+  });
+});
+
 describe('evidence', () => {
   const path = `/api/admin/reports/${reportId}`;
 
