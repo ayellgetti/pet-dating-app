@@ -1,35 +1,39 @@
 import { api, ApiError, apiPage, useForm } from '@pet/client';
 import { sendMessageSchema } from '@pet/types';
-import { Alert, Button, Page, TextAreaField } from '@pet/ui';
+import { Alert, Button, Page } from '@pet/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
+import { Back, Dots, Paw, Send } from '../icons';
 import { type Me } from '../session';
 import { ChatMeetup } from './Meetups';
+import { useMarkRead, useUnread } from './Notifications';
 import { BlockButton, DISTANCE, type OtherPet } from './PetCard';
 
-type Match = { matchId: string; createdAt: string; pet: OtherPet };
+export type Match = { matchId: string; createdAt: string; myPetId: string; pet: OtherPet };
 type Message = { id: string; body: string; createdAt: string; mine: boolean };
-type Notification = { id: string; matchId: string; readAt: string | null };
 
 /** shortcut: new messages arrive by asking again every few seconds; switch when a realtime transport is chosen. */
 export const CHAT_REFRESH_MS = 5000;
 
-/** The newest notifications. Older unread ones do not matter for the "new" mark. */
-const useUnread = (enabled: boolean) =>
-  useQuery({
-    queryKey: ['notifications'],
-    queryFn: async () => (await apiPage<Notification>('/notifications')).items.filter((n) => !n.readAt),
-    enabled,
-  });
-
-function NeedsVerification({ me, title }: { me: Me; title: string }) {
+export function NeedsVerification({ me, title }: { me: Me; title: string }) {
   return (
     <Page title={title}>
       <EditingNotice me={me} />
       <p>Matches and messages need a verified, active account.</p>
     </Page>
+  );
+}
+
+/** A pet's picture beside its name, which is why it needs no description of its own. */
+function Avatar({ photoId, className }: { photoId: string | undefined; className: string }) {
+  return photoId ? (
+    <img src={`/api/media/${photoId}`} alt="" className={`${className} shrink-0 rounded-full object-cover`} />
+  ) : (
+    <span className={`${className} flex shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary`}>
+      <Paw />
+    </span>
   );
 }
 
@@ -46,12 +50,16 @@ export function Matches({ me }: { me: Me }) {
   const unread = useUnread(active);
   if (!active) return <NeedsVerification me={me} title="Matches" />;
   const list = matches.data?.pages.flatMap((p) => p.items) ?? [];
+  const mark = (matchId: string) => {
+    const types = unread.data?.filter((n) => n.matchId === matchId).map((n) => n.type) ?? [];
+    return types.includes('MATCH_CREATED') ? 'New match' : types.includes('MESSAGE_RECEIVED') ? 'New message' : null;
+  };
 
   return (
     <Page title="Matches">
-      <p>
-        <Link className="underline" to="/meetups">Your meetups</Link>
-      </p>
+      <Link className="flex min-h-12 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary-strong" to="/meetups">
+        Your meetups
+      </Link>
       {matches.isPending && <p role="status">Loading…</p>}
       {matches.isError && (
         <>
@@ -67,18 +75,16 @@ export function Matches({ me }: { me: Me }) {
           <Link className="underline" to="/discover">Discover pets</Link>
         </p>
       )}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-3xl bg-surface shadow-soft empty:hidden">
         {list.map(({ matchId, pet }) => (
           <li key={matchId}>
-            <Link to={`/matches/${matchId}`} className="flex min-h-11 items-center gap-3 rounded-lg bg-surface p-3 hover:underline">
-              {pet.photoIds[0] && <img src={`/api/media/${pet.photoIds[0]}`} alt="" className="h-14 w-14 rounded-full object-cover" />}
-              <span className="flex flex-col">
-                <span className="font-semibold">
-                  {pet.name}
-                  {unread.data?.some((n) => n.matchId === matchId) && <span className="ml-2 text-primary">New match</span>}
-                </span>
-                <span className="text-muted">{['Social', pet.owner.displayName, pet.distanceBand && DISTANCE[pet.distanceBand]].filter(Boolean).join(' · ')}</span>
+            <Link to={`/matches/${matchId}`} className="flex min-h-20 items-center gap-3 p-4 hover:bg-primary-soft">
+              <Avatar photoId={pet.photoIds[0]} className="h-14 w-14" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-semibold">{pet.name}</span>
+                <span className="text-sm text-muted">{['Social', pet.owner.displayName, pet.distanceBand && DISTANCE[pet.distanceBand]].filter(Boolean).join(' · ')}</span>
               </span>
+              {mark(matchId) && <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-bold text-surface">{mark(matchId)}</span>}
             </Link>
           </li>
         ))}
@@ -92,8 +98,10 @@ export function Matches({ me }: { me: Me }) {
   );
 }
 
+/** The writing bar, fixed to the bottom of a phone screen. */
 function MessageForm({ matchId, onSent }: { matchId: string; onSent: () => unknown }) {
   const element = useRef<HTMLFormElement>(null);
+  const id = useId();
   const form = useForm({
     schema: sendMessageSchema,
     messages: { body: 'Write a message of up to 2000 characters.' },
@@ -105,12 +113,35 @@ function MessageForm({ matchId, onSent }: { matchId: string; onSent: () => unkno
     },
   });
   return (
-    <form ref={element} className="flex flex-col gap-3" onSubmit={form.onSubmit} noValidate>
-      <TextAreaField label="Your message" name="body" rows={2} error={form.errors.body} />
+    <form
+      ref={element}
+      className="fixed inset-x-0 bottom-0 z-10 flex flex-col gap-2 bg-surface px-4 py-3 shadow-[0_-6px_24px_rgb(30_30_42/0.1)] sm:static sm:rounded-3xl sm:shadow-soft"
+      onSubmit={form.onSubmit}
+      noValidate
+    >
       {form.failure && <Alert tone="error">{form.failure.message}</Alert>}
-      <Button type="submit" loading={form.pending}>
-        Send
-      </Button>
+      {form.errors.body && (
+        <p id={`${id}-error`} className="text-sm font-medium text-danger">
+          {form.errors.body}
+        </p>
+      )}
+      <div className="flex items-end gap-2">
+        <label htmlFor={id} className="sr-only">
+          Your message
+        </label>
+        <textarea
+          id={id}
+          name="body"
+          rows={1}
+          placeholder="Type a message"
+          aria-invalid={!!form.errors.body}
+          aria-describedby={form.errors.body ? `${id}-error` : undefined}
+          className={`max-h-32 min-h-12 flex-1 resize-none rounded-3xl border bg-surface px-5 py-3 [field-sizing:content] ${form.errors.body ? 'border-danger' : 'border-border'}`}
+        />
+        <Button type="submit" aria-label="Send" aria-busy={form.pending} disabled={form.pending} className="h-12 w-12 shrink-0 !px-0">
+          <Send className="h-5 w-5" />
+        </Button>
+      </div>
     </form>
   );
 }
@@ -133,22 +164,25 @@ export function Chat({ me }: { me: Me }) {
     enabled: active,
   });
 
-  // Opening the chat is what reads its "new match" notification.
-  const unread = useUnread(active);
-  const toRead = unread.data?.filter((n) => n.matchId === matchId).map((n) => n.id).join(',') ?? '';
-  useEffect(() => {
-    if (!toRead) return;
-    void Promise.all(toRead.split(',').map((id) => api(`/notifications/${id}/read`, {})))
-      .then(() => client.invalidateQueries({ queryKey: ['notifications'] }))
-      // Not worth interrupting the chat: it will be tried again next time.
-      .catch(() => {});
-  }, [toRead, client]);
+  // Meetup notices are left for the meetups screen, where they can be answered.
+  useMarkRead(active, (n) => n.matchId === matchId && !n.type.startsWith('MEETUP_'));
 
   const leave = () => {
     client.removeQueries({ queryKey: ['messages', matchId] });
     navigate('/matches');
   };
   const unmatch = useMutation({ mutationFn: () => api(`${path}/unmatch`, {}), onSuccess: leave });
+
+  const end = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  const newest = messages.data?.pages[0]?.items[0]?.id;
+  // Follows the conversation, unless the reader has scrolled up to look at earlier messages.
+  useEffect(() => {
+    if (!newest) return;
+    const nearEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 300;
+    if (!opened.current || nearEnd) end.current?.scrollIntoView?.({ block: 'end' });
+    opened.current = true;
+  }, [newest]);
 
   if (!active) return <NeedsVerification me={me} title="Chat" />;
   // Either request can discover that the match has gone (unmatched, blocked, reported).
@@ -168,12 +202,46 @@ export function Chat({ me }: { me: Me }) {
   const thread = messages.data?.pages.flatMap((p) => p.items).reverse() ?? [];
   const failure = match.error ?? messages.error;
 
+  const title = pet ? `Chat about ${pet.name}` : 'Chat';
+
   return (
-    <Page title={pet ? `Chat about ${pet.name}` : 'Chat'}>
-      <p>
-        <Link className="underline" to="/matches">Back to matches</Link>
-      </p>
-      <p className="text-sm text-muted">Social match. Meet in a public place, and never share your home address early on.</p>
+    <Page
+      title={title}
+      heading={
+        <div className="flex items-center gap-3">
+          <Link to="/matches" aria-label="Back to matches" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-primary-soft">
+            <Back />
+          </Link>
+          <Avatar photoId={pet?.photoIds[0]} className="h-12 w-12" />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-bold">{title}</h1>
+            {pet && <p className="truncate text-sm text-muted">{[pet.owner.displayName, 'Social match'].filter(Boolean).join(' · ')}</p>}
+          </div>
+          {pet && (
+            <details className="relative">
+              <summary aria-label="More options" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-primary-soft [&::-webkit-details-marker]:hidden">
+                <Dots />
+              </summary>
+              <div className="absolute right-0 top-12 z-20 flex w-60 flex-col gap-2 rounded-3xl border border-line bg-surface p-3 shadow-soft">
+                <Link className="flex min-h-11 items-center justify-center underline" to={`/report?owner=${pet.owner.id}`}>
+                  Report this owner
+                </Link>
+                <Button
+                  variant="secondary"
+                  loading={unmatch.isPending}
+                  onClick={() => window.confirm(`Unmatch from ${pet.name}? The chat closes for both of you and cannot be reopened.`) && unmatch.mutate()}
+                >
+                  Unmatch
+                </Button>
+                {unmatch.error && <Alert tone="error">{unmatch.error.message}</Alert>}
+                <BlockButton ownerId={pet.owner.id} about={pet.name} onBlocked={leave} />
+              </div>
+            </details>
+          )}
+        </div>
+      }
+    >
+      <p className="text-center text-xs text-muted">Meet in a public place, and never share your home address early on.</p>
       <ChatMeetup matchId={matchId} />
       {failure && <Alert tone="error">{failure.message}</Alert>}
       {messages.isPending && <p role="status">Loading messages…</p>}
@@ -182,35 +250,23 @@ export function Chat({ me }: { me: Me }) {
           Show earlier messages
         </Button>
       )}
-      {messages.data && !thread.length && <p>No messages yet. Say hello.</p>}
-      <ol role="log" aria-label="Messages" className="flex flex-col gap-2">
+      {messages.data && !thread.length && <p className="text-center text-muted">No messages yet. Say hello.</p>}
+      <ol role="log" aria-label="Messages" className="flex min-h-[35dvh] flex-col justify-end gap-3">
         {thread.map((m) => (
-          <li key={m.id} className={`max-w-[85%] rounded-lg p-3 ${m.mine ? 'self-end bg-primary text-surface' : 'self-start bg-surface'}`}>
-            <span className="sr-only">{m.mine ? 'You: ' : 'Them: '}</span>
-            <span className="whitespace-pre-line break-words">{m.body}</span>
-            <time dateTime={m.createdAt} className="mt-1 block text-xs opacity-80">
-              {new Date(m.createdAt).toLocaleString()}
+          <li key={m.id} className={`flex max-w-[80%] flex-col gap-1 ${m.mine ? 'items-end self-end' : 'items-start self-start'}`}>
+            <span className={`rounded-3xl px-4 py-3 ${m.mine ? 'rounded-br-md bg-primary text-surface' : 'rounded-bl-md bg-line'}`}>
+              <span className="sr-only">{m.mine ? 'You: ' : 'Them: '}</span>
+              <span className="whitespace-pre-line break-words">{m.body}</span>
+            </span>
+            <time dateTime={m.createdAt} className="px-2 text-xs text-muted">
+              {new Date(m.createdAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}
             </time>
           </li>
         ))}
       </ol>
       <MessageForm matchId={matchId} onSent={() => client.invalidateQueries({ queryKey: ['messages', matchId] })} />
-      {pet && (
-        <div className="flex flex-col gap-2 border-t border-border pt-4">
-          <Link className="py-2 underline" to={`/report?owner=${pet.owner.id}`}>
-            Report this owner
-          </Link>
-          <Button
-            variant="secondary"
-            loading={unmatch.isPending}
-            onClick={() => window.confirm(`Unmatch from ${pet.name}? The chat closes for both of you and cannot be reopened.`) && unmatch.mutate()}
-          >
-            Unmatch
-          </Button>
-          {unmatch.error && <Alert tone="error">{unmatch.error.message}</Alert>}
-          <BlockButton ownerId={pet.owner.id} about={pet.name} onBlocked={leave} />
-        </div>
-      )}
+      {/* Room for the fixed writing bar, and the place to scroll to. */}
+      <div ref={end} className="h-20 sm:h-0" />
     </Page>
   );
 }

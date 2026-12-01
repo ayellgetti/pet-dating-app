@@ -9,9 +9,9 @@ import {
 } from 'react';
 
 const buttonStyles = {
-  primary: 'bg-primary text-surface hover:bg-primary-strong',
-  secondary: 'border border-border bg-surface text-text hover:bg-background',
-  destructive: 'border border-danger bg-surface text-danger hover:bg-background',
+  primary: 'bg-primary text-surface shadow-lift hover:bg-primary-strong disabled:shadow-none',
+  secondary: 'border border-border bg-surface text-text hover:bg-primary-soft',
+  destructive: 'border border-danger bg-surface text-danger hover:bg-primary-soft',
 };
 
 export function Button({
@@ -27,7 +27,7 @@ export function Button({
       {...props}
       disabled={disabled || loading}
       aria-busy={loading}
-      className={`min-h-11 rounded-lg px-4 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${buttonStyles[variant]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${buttonStyles[variant]} ${className}`}
     >
       {loading ? 'Please wait…' : children}
     </button>
@@ -37,19 +37,25 @@ export function Button({
 type FieldProps = { label: string; hint?: string; error?: string };
 
 /** A labelled control. The hint and error are announced with it. */
-function Field({ label, hint, error, control }: FieldProps & { control: (shared: ControlProps) => ReactNode }) {
+function Field({
+  label,
+  hint,
+  error,
+  shape = 'rounded-full px-5',
+  control,
+}: FieldProps & { shape?: string; control: (shared: ControlProps) => ReactNode }) {
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="px-1 text-sm font-semibold">
         {label}
       </label>
       {control({
         id,
         'aria-invalid': !!error,
         'aria-describedby': described,
-        className: `min-h-11 rounded-lg border bg-surface px-3 py-2 disabled:opacity-60 ${error ? 'border-danger' : 'border-border'}`,
+        className: `min-h-12 border bg-surface py-2 disabled:opacity-60 ${shape} ${error ? 'border-danger' : 'border-border'}`,
       })}
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-muted">
@@ -71,7 +77,15 @@ export function TextField({ label, hint, error, ...props }: InputHTMLAttributes<
 }
 
 export function TextAreaField({ label, hint, error, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & FieldProps) {
-  return <Field label={label} hint={hint} error={error} control={(shared) => <textarea rows={4} {...props} {...shared} />} />;
+  return (
+    <Field
+      label={label}
+      hint={hint}
+      error={error}
+      shape="rounded-2xl px-4"
+      control={(shared) => <textarea rows={4} {...props} {...shared} />}
+    />
+  );
 }
 
 /** `options` maps each value to its label. `empty` adds a first choice that means "not set". */
@@ -106,7 +120,7 @@ export function SelectField({
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-lg bg-surface p-4">
+    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-3xl bg-surface p-5 shadow-soft">
       <h2 id={id} className="text-lg font-semibold">
         {title}
       </h2>
@@ -148,7 +162,7 @@ const alertStyles = {
 export function Alert({ tone, children }: { tone: keyof typeof alertStyles; children: ReactNode }) {
   const [border, word] = alertStyles[tone];
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border-l-4 bg-surface p-3 ${border}`}>
+    <div role={tone === 'error' ? 'alert' : 'status'} className={`rounded-2xl border-l-4 bg-surface p-4 shadow-soft ${border}`}>
       <strong>{word}</strong> {children}
     </div>
   );
@@ -179,14 +193,32 @@ export function LegalDraft({ title, version, points }: { title: string; version:
 }
 
 /** One page: a single main landmark with one heading, which also names the browser tab. */
-export function Page({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
+export function Page({
+  title,
+  wide,
+  heading,
+  action,
+  children,
+}: {
+  title: string;
+  wide?: boolean;
+  /** Replaces the plain heading. It must contain the page's one `h1`. */
+  heading?: ReactNode;
+  /** A control in the top right corner, level with the title. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const app = document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content ?? 'PET Dating App';
     document.title = `${title} · ${app}`;
   }, [title]);
   return (
-    <main className={`mx-auto flex w-full flex-col gap-4 px-4 py-8 ${wide ? 'max-w-3xl' : 'max-w-md'}`}>
-      <h1 className="text-2xl font-bold">{title}</h1>
+    <main className={`mx-auto flex w-full flex-col gap-4 px-4 py-6 ${wide ? 'max-w-3xl' : 'max-w-md'}`}>
+      {/* Phone-width pages centre their title; wide pages (staff and website) read from the left. */}
+      <div className={action ? 'relative flex min-h-11 flex-col justify-center' : 'contents'}>
+        {heading ?? <h1 className={`text-2xl font-bold ${wide ? '' : 'text-center'}`}>{title}</h1>}
+        {action && <div className="absolute right-0">{action}</div>}
+      </div>
       {children}
     </main>
   );

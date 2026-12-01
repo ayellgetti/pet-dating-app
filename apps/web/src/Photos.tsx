@@ -46,7 +46,7 @@ export function Photos({
       <ul className="grid grid-cols-2 gap-3">
         {photos.map((photo, index) => (
           <li key={photo.id} className="flex flex-col gap-2">
-            <img src={`/api/media/${photo.id}`} alt={`${alt} ${index + 1}`} className="aspect-square w-full rounded-lg object-cover" />
+            <img src={`/api/media/${photo.id}`} alt={`${alt} ${index + 1}`} className="aspect-square w-full rounded-2xl object-cover" />
             <p className="text-sm">{REVIEW[photo.moderationStatus]}</p>
             <Button
               variant="destructive"
@@ -66,6 +66,7 @@ export function Photos({
       <input
         id={id}
         type="file"
+        className="text-sm file:mr-3 file:min-h-11 file:rounded-full file:border-0 file:bg-primary-soft file:px-5 file:font-semibold file:text-primary-strong"
         accept={TYPES.join(',')}
         disabled={disabled || add.isPending}
         onChange={(event) => {

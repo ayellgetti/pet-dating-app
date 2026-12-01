@@ -137,6 +137,25 @@ describe('reports', () => {
   });
 });
 
+describe('evidence', () => {
+  const path = `/api/admin/reports/${reportId}`;
+
+  test('the case shows what was filed beside what is there now', async () => {
+    const snapshot = { owner: { displayName: 'Ravi', bio: 'abusive words' }, pet: { name: 'Rex', breed: 'Mix', bio: 'puppies for sale' } };
+    open(`/reports/${reportId}`, { ...moderator, [path]: ok({ ...detail, snapshot }) });
+    const filed = await screen.findByRole('region', { name: 'As it read when reported' });
+    expect(filed.textContent).toContain('abusive words');
+    expect(filed.textContent).toContain('Rex, Mix');
+    expect(filed.textContent).toContain('puppies for sale');
+    expect(screen.getByRole('heading', { name: 'As it is now' })).toBeTruthy();
+  });
+
+  test('an older report says no copy was saved', async () => {
+    open(`/reports/${reportId}`, { ...moderator, [path]: ok({ ...detail, snapshot: null }) });
+    expect(await screen.findByText('No copy of the text was saved with this report.')).toBeTruthy();
+  });
+});
+
 describe('account suspension', () => {
   const path = `/api/admin/reports/${reportId}`;
 

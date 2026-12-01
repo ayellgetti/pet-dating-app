@@ -41,6 +41,16 @@ describe('blocking', () => {
       assert.equal((await send('DELETE', `/owners/${blocked.id}/block`, blocker.cookie)).status, 204);
       assert.deepEqual(await seen(), [200, 200, 200]);
     }
+
+    // A report separates the two as well, whichever of them filed it.
+    for (const [reporter, reported] of [[asha, ravi], [ravi, asha]] as const) {
+      assert.equal((await report(reporter.cookie, { category: 'HARASSMENT', targetOwnerId: reported.id })).status, 201);
+      assert.deepEqual(await seen(), [404, 404, 404]);
+      await prisma.report.deleteMany();
+    }
+    const bystander = await signedInOwner('bystander@example.test');
+    await report(ravi.cookie, { category: 'HARASSMENT', targetOwnerId: asha.id });
+    assert.equal((await call(`/owners/${asha.id}/public`, undefined, { cookie: bystander.cookie })).status, 200, 'others are unaffected');
   });
 
   test('blocking and unblocking can be repeated; self, unknown and signed-out requests are refused', async () => {

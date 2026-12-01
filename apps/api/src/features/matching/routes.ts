@@ -8,6 +8,7 @@ import { requireAuth } from '../auth/session';
 import { bandBetween, cardSelect, toCard } from '../discovery/card';
 import { discoverableBy, loadSearcher, requireActive, visibleMatches } from '../discovery/eligibility';
 import { cancelOrphanedMeetups } from '../meetups/close';
+import { notify } from '../notifications/notify';
 
 const alreadyMatched = () => new HttpError(409, 'ALREADY_MATCHED', 'You are already matched with this pet.');
 const pairOf = (a: string, b: string) => (a < b ? { petAId: a, petBId: b } : { petAId: b, petBId: a });
@@ -21,8 +22,9 @@ type Side = { petId: string; ownerId: string };
 /** Records a decision and, when both sides like each other, the match and its notifications. */
 async function decide(tx: Prisma.TransactionClient, me: Side, them: Side, action: ReactionAction) {
   // Locks, always in this order: my account (for the daily cap), then both pets by id, so that two
-  // likes arriving together take turns and the second one sees the first.
-  await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${me.ownerId}::uuid FOR UPDATE`;
+  // likes arriving together take turns and the second one sees the first. NO KEY, because writing a
+  // row that points at an account (a match, a notice) must not wait for it, or two owners deadlock.
+  await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${me.ownerId}::uuid FOR NO KEY UPDATE`;
   await lockPets(tx, me.petId, them.petId);
 
   const pair = pairOf(me.petId, them.petId);
@@ -55,21 +57,18 @@ async function decide(tx: Prisma.TransactionClient, me: Side, them: Side, action
 
   const [a, b] = pair.petAId === me.petId ? [me, them] : [them, me];
   const created = await tx.match.create({ data: { ...pair, ownerAId: a.ownerId, ownerBId: b.ownerId, intent: 'SOCIAL' } });
-  // Written with the match, so a notification exists exactly when the match does.
-  const wanting = await tx.ownerProfile.findMany({
-    where: { userId: { in: [me.ownerId, them.ownerId] }, notifyMatches: true },
-    select: { userId: true },
-  });
-  await tx.notification.createMany({
-    data: wanting.map(({ userId }) => ({ ownerId: userId, type: 'MATCH_CREATED' as const, matchId: created.id })),
-  });
+  await notify(tx, 'MATCH_CREATED', created.id, [me.ownerId, them.ownerId]);
   return created.id;
 }
 
 /** The match, if this owner is in it and may still use it. */
 async function findMatch(db: Prisma.TransactionClient, matchId: string, viewerId: string) {
-  const match = await db.match.findFirst({ where: { AND: [{ id: matchId }, visibleMatches(viewerId)] }, select: { id: true } });
+  const match = await db.match.findFirst({
+    where: { AND: [{ id: matchId }, visibleMatches(viewerId)] },
+    select: { ownerAId: true, ownerBId: true },
+  });
   if (!match) throw notFound();
+  return match;
 }
 
 const toMessage = ({ senderOwnerId, ...message }: Prisma.MessageGetPayload<{ select: typeof messageSelect }>, viewerId: string) => ({
@@ -212,29 +211,44 @@ export function createMatchingRouter() {
     const senderOwnerId = req.user!.id;
     const message = await prisma.$transaction(async (tx) => {
       // My account first (for the cap), then the match, so an unmatch in progress is waited for.
-      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${senderOwnerId}::uuid FOR UPDATE`;
-      await tx.$queryRaw`SELECT 1 FROM matches WHERE id = ${matchId}::uuid FOR UPDATE`;
-      await findMatch(tx, matchId, senderOwnerId);
+      // NO KEY: the other owner's notice points at their account, which they may have locked to send too.
+      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${senderOwnerId}::uuid FOR NO KEY UPDATE`;
+      await tx.$queryRaw`SELECT 1 FROM matches WHERE id = ${matchId}::uuid FOR NO KEY UPDATE`;
+      const { ownerAId, ownerBId } = await findMatch(tx, matchId, senderOwnerId);
       const recent = await tx.message.count({ where: { senderOwnerId, createdAt: { gt: new Date(Date.now() - 60_000) } } });
       if (recent >= MESSAGES_PER_MINUTE) {
         throw new HttpError(429, 'MESSAGE_LIMIT', 'You are sending messages too quickly. Wait a moment and try again.');
       }
+      await notify(tx, 'MESSAGE_RECEIVED', matchId, [ownerAId === senderOwnerId ? ownerBId : ownerAId]);
       return tx.message.create({ data: { matchId, senderOwnerId, body }, select: messageSelect });
     });
     res.status(201).json({ data: toMessage(message, senderOwnerId) });
   });
 
-  // A notification is shown only while its match is.
+  // A notification is shown only while its match is. A cancelled meetup is the exception, and then
+  // says nothing about the match.
   router.get('/notifications', requireAuth, async (req, res) => {
     requireActive(req.user!);
+    const ownerId = req.user!.id;
     const { cursor } = parse(pageQuerySchema, req.query);
+    // A plan can stop being possible without anyone calling the API, so this is also where that is noticed.
+    await cancelOrphanedMeetups(ownerId);
     const rows = await prisma.notification.findMany({
-      where: { ownerId: req.user!.id, match: visibleMatches(req.user!.id) },
+      where: { ownerId, OR: [{ match: visibleMatches(ownerId) }, { type: 'MEETUP_CANCELLED' }] },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       ...pageArgs(cursor),
       select: { id: true, type: true, matchId: true, readAt: true, createdAt: true },
     });
-    res.json(toPage(rows, (n) => n.id, cursor));
+    const { data, meta } = toPage(rows, (n) => n.id, cursor);
+    const shown = await prisma.match.findMany({
+      where: { AND: [{ id: { in: data.map((n) => n.matchId) } }, visibleMatches(ownerId)] },
+      select: { id: true, ownerAId: true, petA: { select: { name: true } }, petB: { select: { name: true } } },
+    });
+    const names = new Map(shown.map((m) => [m.id, (m.ownerAId === ownerId ? m.petB : m.petA).name]));
+    res.json({
+      data: data.map((n) => ({ ...n, matchId: names.has(n.matchId) ? n.matchId : null, petName: names.get(n.matchId) ?? null })),
+      meta,
+    });
   });
 
   router.post('/notifications/:id/read', requireAuth, async (req, res) => {

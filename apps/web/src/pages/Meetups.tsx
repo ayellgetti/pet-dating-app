@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditingNotice } from '../common';
 import { type Me } from '../session';
 import { placeLabel, useLocalities } from './localities';
+import { NOTICE_REFRESH_MS, useMarkRead } from './Notifications';
 
 type Meetup = {
   id: string;
@@ -61,7 +62,7 @@ function useChangedRefresh(error: Error | null) {
 function SafetyCheck({ error }: { error?: string }) {
   return (
     <>
-      <fieldset className="rounded-lg border border-secondary p-3">
+      <fieldset className="rounded-2xl border border-secondary p-4">
         <legend className="font-semibold">Safety checklist</legend>
         <ul className="list-disc space-y-1 pl-5">
           {SAFETY_CHECKLIST.items.map((item) => (
@@ -228,7 +229,7 @@ function MeetupItem({ me, meetup }: { me: Me; meetup: Meetup }) {
   const when = new Date(meetup.startsAt).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
 
   return (
-    <article aria-label={`Meetup on ${when}`} className="flex flex-col gap-3 rounded-lg bg-surface p-4">
+    <article aria-label={`Meetup on ${when}`} className="flex flex-col gap-3 rounded-2xl bg-surface shadow-soft p-4">
       <h2 className="text-lg font-semibold">{when}</h2>
       <p>
         {words(meetup.placeType)} in {[meetup.place.locality, meetup.place.city].filter(Boolean).join(', ')}
@@ -270,6 +271,7 @@ function MeetupItem({ me, meetup }: { me: Me; meetup: Meetup }) {
 }
 
 export function Meetups({ me }: { me: Me }) {
+  useMarkRead(me.status === 'ACTIVE', (n) => n.type.startsWith('MEETUP_'));
   const meetups = useInfiniteQuery({
     queryKey: ['meetups'],
     queryFn: ({ pageParam }) => apiPage<Meetup>('/meetups', pageParam),
@@ -337,12 +339,12 @@ export function ChatMeetup({ matchId }: { matchId: string }) {
     queryKey: ['meetups', matchId],
     queryFn: async () => (await apiPage<Meetup>(`/meetups?matchId=${encodeURIComponent(matchId)}`)).items,
     gcTime: 0,
-    refetchInterval: 30_000,
+    refetchInterval: NOTICE_REFRESH_MS,
   });
   if (!meetups.data) return null;
   const next = meetups.data.find((m) => !m.past && (m.status === 'PROPOSED' || m.status === 'CONFIRMED'));
   return (
-    <p className="rounded-lg border border-secondary p-3">
+    <p className="rounded-2xl bg-primary-soft p-3 text-center text-sm">
       {next ? (
         <>
           Meetup {new Date(next.startsAt).toLocaleString()}: {standing(next)}.{' '}

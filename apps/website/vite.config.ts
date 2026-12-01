@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'PET Dating App: about',
         short_name: 'PET info',
         description: 'About a pet owners app for playdates and responsible breeding enquiries.',
-        theme_color: '#a8432b',
-        background_color: '#fbf7f2',
+        theme_color: '#d81b60',
+        background_color: '#faf9fb',
         display: 'standalone',
         start_url: '/',
         icons: [

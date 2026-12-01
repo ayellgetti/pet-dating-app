@@ -1,5 +1,5 @@
 import { DISCOVERY_NOTICE } from '@pet/types';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { CHAT_REFRESH_MS } from '../pages/Matches';
 import { fail, ok, open, signedIn } from './helpers';
@@ -70,11 +70,31 @@ describe('discover', () => {
     expect(await screen.findByRole('article', { name: 'Second' })).toBeTruthy();
     expect(sent.at(-1)?.body).toMatchObject({ cursor: 'next' });
 
-    await user.click(screen.getByText('Filters'));
-    await user.selectOptions(screen.getByLabelText('Distance'), '5');
-    await user.click(screen.getByRole('checkbox', { name: 'Shy' }));
-    await user.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Filters' }));
+    fireEvent.change(sheet.getByLabelText('Distance'), { target: { value: '0' } });
+    expect(sheet.getByText('Up to 5 km')).toBeTruthy();
+    await user.click(sheet.getByRole('checkbox', { name: 'Shy' }));
+    await user.click(sheet.getByRole('button', { name: 'Apply filters' }));
     await waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ radiusKm: 5, temperament: ['SHY'] }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeTruthy();
+  });
+
+  test('closing or clearing the filter screen changes nothing until applied', async () => {
+    const { sent, user } = open('/discover', { ...ready, 'POST /api/discovery/search': page([card()]) });
+    await user.click(await screen.findByRole('button', { name: 'Filters' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Shy' }));
+    await user.click(screen.getByRole('button', { name: 'Close filters' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sent).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    expect((screen.getByRole('checkbox', { name: 'Shy' }) as HTMLInputElement).checked).toBe(false);
+    await user.click(screen.getByRole('checkbox', { name: 'Calm' }));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect((screen.getByRole('checkbox', { name: 'Calm' }) as HTMLInputElement).checked).toBe(false);
+    expect(sent).toHaveLength(1);
   });
 
   test('passing removes the card; a mutual like announces the match', async () => {
@@ -83,13 +103,15 @@ describe('discover', () => {
       'POST /api/discovery/search': page([card(), card('Mishti', matchId)]),
       [`POST /api/pets/${myPet}/pass`]: ok({ action: 'PASS', matchId: null }),
       [`POST /api/pets/${myPet}/like`]: ok({ action: 'LIKE', matchId }),
+      [`/api/matches/${matchId}`]: ok({ matchId, createdAt: '2026-12-01T00:00:00Z', myPetId: myPet, pet: { ...card('Mishti', matchId), owner: { id: ownerId, displayName: 'Meera' } } }),
     });
     await user.click(await screen.findByRole('button', { name: 'Pass Laddoo' }));
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Laddoo' })).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Like Mishti' }));
-    expect(await screen.findByText(/It is a match with Mishti/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open the chat' }).getAttribute('href')).toBe(`/matches/${matchId}`);
-    expect(screen.getByText(/No more pets match/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'It is a match with Mishti!' })).toBeTruthy();
+    expect(screen.getByText(/You and Meera liked each other/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Send a message' }).getAttribute('href')).toBe(`/matches/${matchId}`);
+    expect(screen.getByRole('link', { name: 'Keep looking' }).getAttribute('href')).toBe(`/discover?pet=${myPet}`);
     expect(sent.slice(1).map((s) => [s.path.split('/').pop(), s.body])).toEqual([
       ['pass', { targetPetId: theirPet }],
       ['like', { targetPetId: matchId }],
@@ -142,7 +164,7 @@ describe('discover', () => {
 describe('matches and chat', () => {
   const match = { matchId, createdAt: '2026-12-01T00:00:00Z', pet: { ...card(), owner: { id: ownerId, displayName: 'Meera' } } };
   const message = (id: string, body: string, isMine: boolean) => ({ id, body, mine: isMine, createdAt: '2026-12-01T00:00:00Z' });
-  const unread = { id: 'n1', matchId, readAt: null };
+  const unread = { id: 'n1', type: 'MATCH_CREATED', matchId, readAt: null };
   const chat = {
     ...signedIn(),
     [`/api/matches/${matchId}`]: ok(match),
@@ -227,6 +249,12 @@ describe('matches and chat', () => {
     open(`/matches/${matchId}`, chat);
     expect((await screen.findByRole('link', { name: 'Report this owner' })).getAttribute('href')).toBe(`/report?owner=${ownerId}`);
     expect(screen.getByRole('button', { name: 'Block owner' })).toBeTruthy();
+  });
+
+  test('the match screen says when the match has gone', async () => {
+    open(`/matches/${matchId}/matched`, { ...signedIn(), '/api/notifications': page([]), '/api/pets': ok([mine]) });
+    expect(await screen.findByText('This match is no longer available.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Send a message' })).toBeNull();
   });
 
   test('a match that has gone says so', async () => {

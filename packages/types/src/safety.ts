@@ -28,6 +28,13 @@ export const REPORT_TRANSITIONS: Record<ReportStatus, readonly ReportStatus[]> =
   CLOSED: [],
 };
 
+/** The reported text as it read when the report was filed, so that editing it later hides nothing. */
+export type ReportSnapshot = {
+  owner: { displayName: string; bio: string | null };
+  /** Present when a pet was reported. */
+  pet?: { name: string; breed: string | null; bio: string | null };
+};
+
 /** A report about an owner, about a pet, or about the platform (neither). */
 export const createReportSchema = z
   .strictObject({

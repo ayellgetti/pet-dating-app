@@ -1,4 +1,4 @@
-import { createReportSchema, pageQuerySchema } from '@pet/types';
+import { createReportSchema, pageQuerySchema, type ReportSnapshot } from '@pet/types';
 import { Router } from 'express';
 import { prisma } from '../../db';
 import { HttpError, notFound, parse, rateLimit, uuidParam } from '../../lib/http';
@@ -53,15 +53,29 @@ export function createSafetyRouter() {
     const input = parse(createReportSchema, req.body);
     const reporterId = req.user!.id;
     let { targetOwnerId } = input;
+    let pet: ReportSnapshot['pet'];
     if (input.targetPetId) {
-      const pet = await prisma.pet.findFirst({ where: { id: input.targetPetId, deletedAt: null }, select: { ownerId: true } });
-      if (!pet) throw notFound();
-      targetOwnerId = pet.ownerId;
+      const found = await prisma.pet.findFirst({
+        where: { id: input.targetPetId, deletedAt: null },
+        select: { ownerId: true, name: true, breed: true, bio: true },
+      });
+      if (!found) throw notFound();
+      const { ownerId, ...shown } = found;
+      targetOwnerId = ownerId;
+      pet = shown;
     }
     if (targetOwnerId === reporterId) throw new HttpError(400, 'CANNOT_TARGET_SELF', 'You cannot report yourself or your own pet.');
-    if (targetOwnerId && !(await prisma.user.findUnique({ where: { id: targetOwnerId }, select: { id: true } }))) throw notFound();
+    let snapshot: ReportSnapshot | undefined;
+    if (targetOwnerId) {
+      const target = await prisma.user.findUnique({
+        where: { id: targetOwnerId },
+        select: { profile: { select: { displayName: true, bio: true } } },
+      });
+      if (!target) throw notFound();
+      snapshot = { owner: target.profile!, ...(pet ? { pet } : {}) };
+    }
     const report = await prisma.report.create({
-      data: { ...input, targetOwnerId, reporterId },
+      data: { ...input, targetOwnerId, reporterId, snapshot },
       select: { id: true, status: true, createdAt: true },
     });
     await cancelOrphanedMeetups(reporterId);

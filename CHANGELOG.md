@@ -35,6 +35,15 @@ All notable project changes should be recorded here.
 - 2026-12-01: Phase 3.2. Meetup screens in the owner app: propose, accept or decline, change, cancel, private feedback, and reporting a safety concern. Meetup plans now include the other owner's id. The owner app and marketing site no longer say meetups are unavailable.
 - 2026-12-01: Moderators can suspend and restore a reported owner from the case, with a reason, case history and audit entry. Suspension signs the owner out and cancels their upcoming meetups. Only administrators can act on staff accounts.
 - 2026-12-01: Database migration `moderator_suspension` (`report_actions.account_action`).
+- 2026-12-01: In-app notifications for new messages and meetup changes, with a notifications screen and unread count. Cancelled meetups are always reported. `GET /api/notifications` adds `petName`, and `matchId` can be null.
+- 2026-12-01: Database migration `notification_types` (new notification types).
+- 2026-12-01: Fixed a database deadlock that new notifications caused when two matched owners wrote at the same moment (found by tests before release).
+- 2026-12-01: Fixed: a report now hides public profiles and avatars between the two accounts, as it already did in discovery and chat.
+- 2026-12-01: Fixed: only the latest notification of each type is kept per match, so repeated changes cannot bury other notices.
+- 2026-12-01: Fixed: reports keep the reported text as filed, and moderators see it beside the current text. Photos are not kept yet.
+- 2026-12-01: Database migration `report_snapshot` (`reports.snapshot`). Reports filed before it have no copy.
+- 2026-12-01: New theme in all three apps: rose pink, pill controls, rounded cards, an icon bottom bar with a raised pet button, large pet cards, a welcome panel, and new app icons. Colours, fonts and components are recorded in `docs/07`.
+- 2026-12-01: Redesigned chat, a full match screen, and a filter sheet with a distance slider and choice pills. Report, unmatch and block moved into the chat's menu.
 - 2026-12-01: Database migration `phase2_localities` (`localities`, `location_changes`, `owner_profiles.locality_id`; the typed location columns are removed and their contents discarded).
 
 ### Changed

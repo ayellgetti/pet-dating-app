@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EditingNotice } from '../common';
+import { Paw } from '../icons';
 import { canEdit, type Me } from '../session';
 import { PetFields, readPet, SPECIES_CHOICES, type Pet } from './petFields';
 
@@ -19,19 +20,28 @@ export function Pets({ me }: { me: Me }) {
           <ul className="flex flex-col gap-3">
             {list.map((pet) => (
               <li key={pet.id}>
-                <Link to={`/pets/${pet.id}`} className="flex min-h-11 flex-col rounded-lg bg-surface p-4 hover:underline">
-                  <span className="font-semibold">{pet.name}</span>
-                  <span className="text-muted">
-                    {words(pet.species)} · {words(pet.status)}
-                    {/* A recorded breeding intent is never shown as if it were approved. */}
-                    {pet.intents.map((i) => (i.intent === 'BREEDING' ? ' · Breeding (review required)' : ' · Social'))}
+                <Link to={`/pets/${pet.id}`} className="flex min-h-20 items-center gap-3 rounded-3xl bg-surface p-4 shadow-soft hover:bg-primary-soft">
+                  {pet.photos[0] ? (
+                    <img src={`/api/media/${pet.photos[0].id}`} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                      <Paw />
+                    </span>
+                  )}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold">{pet.name}</span>
+                    <span className="text-sm text-muted">
+                      {words(pet.species)} · {words(pet.status)}
+                      {/* A recorded breeding intent is never shown as if it were approved. */}
+                      {pet.intents.map((i) => (i.intent === 'BREEDING' ? ' · Breeding (review required)' : ' · Social'))}
+                    </span>
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
           {canEdit(me) && (
-            <Link to="/pets/new" className="min-h-11 rounded-lg bg-primary px-4 py-2.5 text-center font-semibold text-surface">
+            <Link to="/pets/new" className="flex min-h-12 items-center justify-center rounded-full bg-primary font-semibold text-surface shadow-lift">
               Add a pet
             </Link>
           )}

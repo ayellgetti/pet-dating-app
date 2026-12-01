@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'PET Moderation',
         short_name: 'PET Mod',
         description: 'Staff tools for reviewing reports and photos.',
-        theme_color: '#a8432b',
-        background_color: '#fbf7f2',
+        theme_color: '#d81b60',
+        background_color: '#faf9fb',
         display: 'standalone',
         start_url: '/',
         icons: [

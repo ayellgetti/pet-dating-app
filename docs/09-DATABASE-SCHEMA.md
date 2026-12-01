@@ -118,10 +118,12 @@ Keep email, phone and verification evidence in appropriately protected records, 
 - `reason`, `details`, `status`, `created_at`
 - Restricted evidence and moderator action references.
 - Built (ADR-021): `report_actions.account_action` marks an entry that suspended or restored the reported owner.
+- Built (ADR-011): `reports.snapshot` holds the reported names, bios, and breed as filed. It is personal data and needs a retention rule with the report.
 
 ### `notifications`
 - `id`, `owner_id`, `type`, `payload_minimized`
 - `read_at`, `created_at`
+- Built: `match_id` is the only payload; types are listed in ADR-022.
 
 ### `subscriptions`
 - `id`, `owner_id`, `provider`, `provider_customer_ref`

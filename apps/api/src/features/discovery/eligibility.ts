@@ -13,9 +13,9 @@ const offered = {
 
 /**
  * Another account the viewer may still deal with: active, no block in either direction, and no report
- * in either direction. Discovery and matches both use this, so the two cannot disagree.
+ * in either direction. Discovery, matches and public profiles use this, so they cannot disagree.
  */
-const reachableBy = (viewerId: string) =>
+export const reachableBy = (viewerId: string) =>
   ({
     status: 'ACTIVE',
     blocksMade: { none: { blockedId: viewerId } },

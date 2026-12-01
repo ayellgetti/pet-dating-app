@@ -21,12 +21,12 @@ export function Home({ me }: { me: Me }) {
         <p><strong>Social:</strong> playdates and companionship for your pet.</p>
         <p><strong>Breeding:</strong> responsible enquiries only.</p>
         <p>You can record either on a pet. Social pets can find each other, chat, and plan meetups in public places.</p>
-        <p>
-          <Link className="underline" to="/pets">Manage your pets</Link>
-        </p>
-        <p>
-          <Link className="underline" to="/discover">Discover pets near you</Link>
-        </p>
+        <Link className="flex min-h-12 items-center justify-center rounded-full bg-primary font-semibold text-surface shadow-lift" to="/discover">
+          Discover pets near you
+        </Link>
+        <Link className="flex min-h-12 items-center justify-center rounded-full border border-border font-semibold" to="/pets">
+          Manage your pets
+        </Link>
       </Card>
       {signOut.isError && <Alert tone="error">{signOut.error.message}</Alert>}
       <Button variant="secondary" onClick={() => signOut.mutate()} loading={signOut.isPending}>

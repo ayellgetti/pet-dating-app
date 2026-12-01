@@ -382,6 +382,8 @@ model Report {
   targetPetId   String?        @map("target_pet_id") @db.Uuid
   category      ReportCategory
   details       String?
+  /// The reported names and bios as filed (ReportSnapshot in packages/types). Null for platform reports.
+  snapshot      Json?
   status        ReportStatus   @default(NEW)
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
@@ -447,6 +449,12 @@ enum MatchStatus {
 
 enum NotificationType {
   MATCH_CREATED
+  MESSAGE_RECEIVED
+  MEETUP_PROPOSED
+  MEETUP_ACCEPTED
+  MEETUP_DECLINED
+  MEETUP_RESCHEDULED
+  MEETUP_CANCELLED
 }
 
 /// The latest decision one pet's owner made about another pet. A database check keeps it social only.

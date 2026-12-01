@@ -87,6 +87,30 @@ describe('report queue', () => {
     assert.deepEqual([log.actorId, log.targetId], [moderator.id, id]);
   });
 
+  test('a case keeps the reported text as it was filed, whatever is edited afterwards', async () => {
+    const target = await signedInOwner('target@example.test');
+    const edit = (path: string, body: unknown) => call(path, body, { cookie: target.cookie, method: 'PATCH' });
+    await edit('/me', { bio: 'abusive words' });
+    const petId = (await call('/pets', { species: 'DOG', name: 'Rex', breed: 'Mix', bio: 'puppies for sale' }, { cookie: target.cookie })).body.data.id;
+    const reporter = await signedInOwner('reporter@example.test');
+    const file = async (body: unknown) => (await call('/reports', body, { cookie: reporter.cookie })).body.data;
+    const aboutPet = await file({ category: 'UNLAWFUL_BREEDING_OR_TRAFFICKING', targetPetId: petId });
+    const aboutOwner = await file({ category: 'HARASSMENT', targetOwnerId: target.id });
+    const platform = await file({ category: 'OTHER' });
+    assert.deepEqual(Object.keys(aboutPet).sort(), ['createdAt', 'id', 'status'], 'the reporter is not sent the copy');
+
+    await edit('/me', { displayName: 'Kind', bio: 'hello' });
+    await edit(`/pets/${petId}`, { name: 'Bud', bio: 'friendly dog' });
+    await call(`/pets/${petId}`, undefined, { cookie: target.cookie, method: 'DELETE' });
+    const moderator = await staff('MODERATOR');
+    const saved = async (id: string) => (await get(`/admin/reports/${id}`, moderator.cookie)).body.data.snapshot;
+    const owner = { displayName: 'Asha', bio: 'abusive words' };
+    assert.deepEqual(await saved(aboutPet.id), { owner, pet: { name: 'Rex', breed: 'Mix', bio: 'puppies for sale' } });
+    assert.deepEqual(await saved(aboutOwner.id), { owner });
+    assert.equal(await saved(platform.id), null);
+    assert.doesNotMatch(JSON.stringify((await get('/admin/reports', moderator.cookie)).body), /abusive|puppies/, 'the list stays free of text');
+  });
+
   test('status follows the lifecycle, and every change is recorded', async () => {
     const { id } = await reportAbout();
     const moderator = await staff('MODERATOR');
